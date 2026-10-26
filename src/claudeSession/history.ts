@@ -33,8 +33,11 @@ export const HISTORY_RETENTION_DAYS = 7;
  * misread, since its `daily` totals were already misattributed by the bug
  * that made v2 necessary (whole-file deltas dumped onto the day they were
  * first observed, not the days they actually happened).
+ * v3: turns are now deduplicated by message id (see `parseTranscriptWithTurns`),
+ * so v2 turn-count watermarks and daily totals were counted against duplicated
+ * turns — discard and rebuild from the transcripts still on disk.
  */
-const HISTORY_SCHEMA_VERSION = 2;
+const HISTORY_SCHEMA_VERSION = 3;
 
 function emptyStore(): HistoryStore {
   return { fileWatermarks: {}, daily: {} };

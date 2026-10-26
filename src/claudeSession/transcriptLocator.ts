@@ -5,13 +5,14 @@ import * as path from "path";
 /**
  * Claude Code stores per-workspace session transcripts under
  * ~/.claude/projects/<slug>/<session-id>.jsonl, where <slug> is the
- * workspace's absolute path with path separators replaced by "-".
+ * workspace's absolute path with every non-alphanumeric character
+ * (separators, dots, spaces, underscores, ...) replaced by "-".
  * This mirrors observed on-disk layout, not a documented public API,
  * so treat it as best-effort and expect it to need updates if Claude
  * Code changes its storage format.
  */
 function encodeWorkspacePath(workspacePath: string): string {
-  return workspacePath.replace(/[\\/]/g, "-");
+  return workspacePath.replace(/[^a-zA-Z0-9]/g, "-");
 }
 
 export function findProjectTranscriptDir(

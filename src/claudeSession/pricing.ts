@@ -1,7 +1,10 @@
 export interface ModelPricing {
   inputPerMillion: number;
   outputPerMillion: number;
+  /** 5-minute cache write rate (1.25x input). */
   cacheWritePerMillion?: number;
+  /** 1-hour cache write rate; defaults to 2x `inputPerMillion`, Anthropic's published multiplier. */
+  cacheWrite1hPerMillion?: number;
   cacheReadPerMillion?: number;
 }
 
@@ -88,6 +91,8 @@ export interface TokenUsageLike {
   inputTokens: number;
   outputTokens: number;
   cacheCreationTokens: number;
+  /** The part of `cacheCreationTokens` written to the 1-hour cache. */
+  cacheCreation1hTokens: number;
   cacheReadTokens: number;
 }
 
@@ -102,12 +107,15 @@ export function estimateCostUsd(
 
   const inputCost = (usage.inputTokens / 1_000_000) * rates.inputPerMillion;
   const outputCost = (usage.outputTokens / 1_000_000) * rates.outputPerMillion;
+  const cacheWrite5mTokens = usage.cacheCreationTokens - usage.cacheCreation1hTokens;
   const cacheWriteCost = rates.cacheWritePerMillion
-    ? (usage.cacheCreationTokens / 1_000_000) * rates.cacheWritePerMillion
+    ? (cacheWrite5mTokens / 1_000_000) * rates.cacheWritePerMillion
     : 0;
+  const cacheWrite1hRate = rates.cacheWrite1hPerMillion ?? rates.inputPerMillion * 2;
+  const cacheWrite1hCost = (usage.cacheCreation1hTokens / 1_000_000) * cacheWrite1hRate;
   const cacheReadCost = rates.cacheReadPerMillion
     ? (usage.cacheReadTokens / 1_000_000) * rates.cacheReadPerMillion
     : 0;
 
-  return inputCost + outputCost + cacheWriteCost + cacheReadCost;
+  return inputCost + outputCost + cacheWriteCost + cacheWrite1hCost + cacheReadCost;
 }

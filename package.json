@@ -2,7 +2,7 @@
   "name": "claude-simple-stats-bar",
   "displayName": "Claude Simple Stats Bar",
   "description": "Editor stats and live Claude Code session usage (model, tokens, cost, context %, multi-session and history) in the VS Code status bar.",
-  "version": "0.4.12",
+  "version": "0.5.0",
   "publisher": "rcanpahali",
   "license": "MIT",
   "icon": "icon.png",
@@ -68,7 +68,7 @@
         "claudeSimpleStatsBar.pricing": {
           "type": "object",
           "default": {},
-          "description": "USD per 1M tokens, keyed by model id, e.g. { \"claude-sonnet-5\": { \"inputPerMillion\": 3, \"outputPerMillion\": 15, \"cacheWritePerMillion\": 3.75, \"cacheReadPerMillion\": 0.3 } }. Overrides defaults for Sonnet/Opus/Haiku/Fable."
+          "description": "USD per 1M tokens, keyed by model id, e.g. { \"claude-sonnet-5\": { \"inputPerMillion\": 3, \"outputPerMillion\": 15, \"cacheWritePerMillion\": 3.75, \"cacheReadPerMillion\": 0.3 } }. Optional `cacheWrite1hPerMillion` prices 1-hour cache writes (default: 2x inputPerMillion). Overrides defaults for Sonnet/Opus/Haiku/Fable."
         }
       }
     }

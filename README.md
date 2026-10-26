@@ -49,13 +49,13 @@ Click the segment, or run **Claude Simple Stats Bar: Open Session Panel**:
 
 ## Settings
 
-| Setting                                    | Default | What it does                                                                                                                                                            |
-| ------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `claudeSimpleStatsBar.pollIntervalMs`      | `2000`  | How often to re-check the transcript file.                             |
-| `claudeSimpleStatsBar.contextWindowTokens` | `0`     | Override the model's context window size. `0` auto-detects.            |
-| `claudeSimpleStatsBar.showContextBar`      | `false` | Show the 6-segment fill bar next to the context-usage tag.             |
-| `claudeSimpleStatsBar.showModel`           | `false` | Show the model name in the status bar.                                 |
-| `claudeSimpleStatsBar.showSeverityTag`     | `false` | Show the CALM/MED/WARN/CRIT severity tag next to the context %.        |
+| Setting                                    | Default | What it does                                                              |
+| ------------------------------------------ | ------- | ------------------------------------------------------------------------- |
+| `claudeSimpleStatsBar.pollIntervalMs`      | `2000`  | How often to re-check the transcript file.                                |
+| `claudeSimpleStatsBar.contextWindowTokens` | `0`     | Override the model's context window size. `0` auto-detects.               |
+| `claudeSimpleStatsBar.showContextBar`      | `false` | Show the 6-segment fill bar next to the context-usage tag.                |
+| `claudeSimpleStatsBar.showModel`           | `false` | Show the model name in the status bar.                                    |
+| `claudeSimpleStatsBar.showSeverityTag`     | `false` | Show the CALM/MED/WARN/CRIT severity tag next to the context %.           |
 | `claudeSimpleStatsBar.pricing`             | `{}`    | Per-model USD rates per 1M tokens. See [Cost estimates](#cost-estimates). |
 
 ## Commands
@@ -68,7 +68,7 @@ Click the segment, or run **Claude Simple Stats Bar: Open Session Panel**:
 
 ## Cost estimates
 
-Built-in USD rates ship for the current Sonnet/Opus/Haiku/Fable lineup (as of 2026-08), so cost shows without any setup. Anthropic's pricing changes over time - verify current rates before relying on this for anything beyond a rough estimate. Override a model's rate, or add one that isn't built in, via `claudeSimpleStatsBar.pricing`:
+Built-in USD rates ship for the current Sonnet/Opus/Haiku/Fable lineup (as of 2026-10), so cost shows without any setup. Anthropic's pricing changes over time - verify current rates before relying on this for anything beyond a rough estimate. Override a model's rate, or add one that isn't built in, via `claudeSimpleStatsBar.pricing`:
 
 ```json
 {

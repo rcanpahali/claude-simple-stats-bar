@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0
+
+### Minor Changes
+
+- Cost estimates now price 1-hour cache writes separately from 5-minute ones. Claude Code writes to the 1-hour cache, which Anthropic bills at 2x the input rate rather than the 1.25x of `cacheWritePerMillion`, so cache-write costs were previously underestimated by about 40%. The rate defaults to 2x `inputPerMillion` and can be overridden per model with the new optional `cacheWrite1hPerMillion` key in `claudeSimpleStatsBar.pricing`.
+
+### Patch Changes
+
+- Fixed token counts and cost estimates being inflated roughly 2-3x. Claude Code writes one transcript line per content block of an API response (thinking, text, each tool call), each repeating that response's full `usage`; the transcript parser now counts each `message.id` once. The stored 7-day spend history is discarded and rebuilt from the transcripts on disk, since its totals were inflated the same way.
+- Fixed the status bar not finding any session for workspaces whose path contains characters other than letters, digits, and path separators (e.g. `my-site.com` or a `.claude/worktrees/...` folder). The transcript directory lookup now replaces every non-alphanumeric character with `-`, matching how Claude Code names its `~/.claude/projects/` folders.
+- Fixed the status bar showing "no session" in a VS Code window with no folder open. Claude Code runs from the home directory in that case, so the extension now looks up that directory's transcripts when there are no workspace folders.
+
 ## 0.4.12
 
 ### Patch Changes

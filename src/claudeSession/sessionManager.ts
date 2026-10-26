@@ -1,3 +1,4 @@
+import * as os from "os";
 import * as vscode from "vscode";
 import {
   findAllProjectTranscriptDirs,
@@ -24,8 +25,9 @@ export class SessionManager {
   }
 
   listSessions(): TranscriptFileInfo[] {
-    const folders = vscode.workspace.workspaceFolders ?? [];
-    const dirs = findAllProjectTranscriptDirs(folders.map((f) => f.uri.fsPath));
+    // With no folder open, Claude Code's VS Code extension runs with the home directory as cwd.
+    const folderPaths = vscode.workspace.workspaceFolders?.map((f) => f.uri.fsPath) ?? [os.homedir()];
+    const dirs = findAllProjectTranscriptDirs(folderPaths);
     return findAllTranscripts(dirs);
   }
 

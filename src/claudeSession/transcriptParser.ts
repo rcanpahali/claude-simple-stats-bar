@@ -6,6 +6,8 @@ export interface UsageTotals {
   inputTokens: number;
   outputTokens: number;
   cacheCreationTokens: number;
+  /** The part of `cacheCreationTokens` written to the 1-hour cache (priced higher than 5-minute writes). */
+  cacheCreation1hTokens: number;
   cacheReadTokens: number;
   /** input + cache tokens attributed to the most recent assistant turn, used to estimate context-window usage. */
   lastTurnInputTokens: number;
@@ -24,6 +26,8 @@ export interface TranscriptTurn {
   inputTokens: number;
   outputTokens: number;
   cacheCreationTokens: number;
+  /** The part of `cacheCreationTokens` written to the 1-hour cache (priced higher than 5-minute writes). */
+  cacheCreation1hTokens: number;
   cacheReadTokens: number;
 }
 
@@ -32,6 +36,7 @@ function emptyTotals(contextWindowTokens: number): UsageTotals {
     inputTokens: 0,
     outputTokens: 0,
     cacheCreationTokens: 0,
+    cacheCreation1hTokens: 0,
     cacheReadTokens: 0,
     lastTurnInputTokens: 0,
     contextWindowTokens,
@@ -56,6 +61,11 @@ const COMPACTION_MIN_WINDOW_FRACTION = 0.1;
  * session entry; assistant entries carry a `message.usage` object shaped like the
  * Anthropic Messages API response. Lines that don't match (tool results, user
  * turns, malformed JSON) are skipped.
+ *
+ * Claude Code writes one line per content block (thinking, text, each tool_use)
+ * of a single API response, and every one of them repeats that response's full
+ * `usage`. Lines are therefore deduplicated by `message.id`, otherwise every
+ * total is inflated ~2-3x.
  */
 export function parseTranscriptWithTurns(
   filePath: string,
@@ -63,6 +73,7 @@ export function parseTranscriptWithTurns(
 ): { totals: UsageTotals; turns: TranscriptTurn[] } {
   const totals = emptyTotals(resolveContextWindowTokens(undefined, contextWindowOverride));
   const turns: TranscriptTurn[] = [];
+  const seenMessageIds = new Set<string>();
 
   let raw: string;
   try {
@@ -85,14 +96,22 @@ export function parseTranscriptWithTurns(
     const model = (entry as any)?.message?.model;
     if (!usage || typeof usage !== "object") continue;
 
+    const messageId = (entry as any)?.message?.id;
+    if (typeof messageId === "string") {
+      if (seenMessageIds.has(messageId)) continue;
+      seenMessageIds.add(messageId);
+    }
+
     const input = Number(usage.input_tokens) || 0;
     const output = Number(usage.output_tokens) || 0;
     const cacheCreate = Number(usage.cache_creation_input_tokens) || 0;
+    const cacheCreate1h = Number(usage.cache_creation?.ephemeral_1h_input_tokens) || 0;
     const cacheRead = Number(usage.cache_read_input_tokens) || 0;
 
     totals.inputTokens += input;
     totals.outputTokens += output;
     totals.cacheCreationTokens += cacheCreate;
+    totals.cacheCreation1hTokens += cacheCreate1h;
     totals.cacheReadTokens += cacheRead;
     totals.lastTurnInputTokens = input + cacheCreate + cacheRead;
 
@@ -106,6 +125,7 @@ export function parseTranscriptWithTurns(
       inputTokens: input,
       outputTokens: output,
       cacheCreationTokens: cacheCreate,
+      cacheCreation1hTokens: cacheCreate1h,
       cacheReadTokens: cacheRead,
     });
   }
