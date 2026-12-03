@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0
+
+### Minor Changes
+
+- 7039d9a: Added `claude-fable-5-2` to `DEFAULT_PRICING` ($8/$40 per MTok input/output, $10 5-minute cache write, $0.20 cache read), matching Anthropic's published rates for Claude Fable 5.2.
+
+### Patch Changes
+
+- b685b55: Removed the editor-stats status bar item (active file path, cursor line/column, and line count) that the extension added alongside the Claude segment. The extension now adds only the Claude session segment to the status bar.
+
 ## 0.5.0
 
 ### Minor Changes
