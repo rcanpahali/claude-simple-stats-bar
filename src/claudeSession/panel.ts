@@ -96,12 +96,13 @@ function renderCompaction(primary: PanelSessionInfo | undefined): string {
   if (!primary) return "";
   const count = primary.usage.compactionCount;
   if (count === 0) {
-    return `<p class="compaction">No compaction detected this session (heuristic, best-effort).</p>`;
+    return `<p class="compaction">No compaction this session.</p>`;
   }
+  const { manualCompactionCount: manual, autoCompactionCount: auto } = primary.usage;
   const when = primary.usage.lastCompactionTimestamp
     ? new Date(primary.usage.lastCompactionTimestamp).toLocaleString()
     : "unknown time";
-  return `<p class="compaction">Compacted ~${count}x this session (heuristic) &middot; last around ${esc(when)}</p>`;
+  return `<p class="compaction">Compacted ${count}x this session (${manual} manual, ${auto} auto) &middot; last ${esc(when)}</p>`;
 }
 
 function lastNDates(n: number): string[] {

@@ -13,9 +13,13 @@ export interface UsageTotals {
   lastTurnInputTokens: number;
   /** Context window size actually used for this transcript: the configured override, or auto-detected from `model`. */
   contextWindowTokens: number;
-  /** Number of likely compaction events detected in this transcript (heuristic — see parseTranscript). */
+  /** Compaction events in this transcript (manual `/compact` plus auto-compact), from its `compact_boundary` entries. */
   compactionCount: number;
-  /** ISO timestamp of the most recent likely compaction event, if any. */
+  /** The part of `compactionCount` triggered by the user running `/compact`. */
+  manualCompactionCount: number;
+  /** The part of `compactionCount` Claude Code triggered on its own when the context filled up. */
+  autoCompactionCount: number;
+  /** ISO timestamp of the most recent compaction event, if any. */
   lastCompactionTimestamp?: string;
 }
 
@@ -41,19 +45,21 @@ function emptyTotals(contextWindowTokens: number): UsageTotals {
     lastTurnInputTokens: 0,
     contextWindowTokens,
     compactionCount: 0,
+    manualCompactionCount: 0,
+    autoCompactionCount: 0,
   };
 }
 
 /**
- * Claude Code transcripts carry no explicit compaction marker (verified against
- * real on-disk transcripts, including multi-thousand-line sessions — no
- * `isCompactSummary`, no `type: "summary"` entry). This heuristically infers a
- * compaction from a sharp drop in per-turn effective context tokens: a turn
- * using at least 10% of the context window followed by a turn using less than
- * 40% of that. False negatives/positives are possible; treat as best-effort.
+ * Claude Code writes one entry per compaction, manual or auto:
+ * `{"type":"system","subtype":"compact_boundary","timestamp":…,"compactMetadata":{"trigger":"manual"|"auto",…}}`.
+ * A resumed session's transcript can start with a copy of its parent's
+ * boundary; that is counted too, since the resumed conversation really did
+ * start from compacted context.
  */
-const COMPACTION_DROP_RATIO = 0.4;
-const COMPACTION_MIN_WINDOW_FRACTION = 0.1;
+function isCompactBoundary(entry: any): boolean {
+  return entry?.type === "system" && entry?.subtype === "compact_boundary";
+}
 
 /**
  * Sums token usage across every assistant turn in a Claude Code transcript, and
@@ -89,6 +95,15 @@ export function parseTranscriptWithTurns(
     try {
       entry = JSON.parse(line);
     } catch {
+      continue;
+    }
+
+    if (isCompactBoundary(entry)) {
+      totals.compactionCount++;
+      if ((entry as any).compactMetadata?.trigger === "manual") totals.manualCompactionCount++;
+      else totals.autoCompactionCount++;
+      const timestamp = (entry as any).timestamp;
+      if (typeof timestamp === "string") totals.lastCompactionTimestamp = timestamp;
       continue;
     }
 
@@ -131,16 +146,6 @@ export function parseTranscriptWithTurns(
   }
 
   totals.contextWindowTokens = resolveContextWindowTokens(totals.model, contextWindowOverride);
-
-  const minPriorTokens = totals.contextWindowTokens * COMPACTION_MIN_WINDOW_FRACTION;
-  for (let i = 1; i < turns.length; i++) {
-    const prev = turns[i - 1].inputTokens + turns[i - 1].cacheCreationTokens + turns[i - 1].cacheReadTokens;
-    const curr = turns[i].inputTokens + turns[i].cacheCreationTokens + turns[i].cacheReadTokens;
-    if (prev >= minPriorTokens && curr < prev * COMPACTION_DROP_RATIO) {
-      totals.compactionCount++;
-      totals.lastCompactionTimestamp = turns[i].timestamp;
-    }
-  }
 
   return { totals, turns };
 }

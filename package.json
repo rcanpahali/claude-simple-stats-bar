@@ -65,6 +65,11 @@
           "default": false,
           "description": "Show the CALM/MED/WARN/CRIT severity tag next to the context-usage percentage."
         },
+        "claudeSimpleStatsBar.showCompactionCount": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show how many times the session has compacted (manual /compact and auto-compact) as its own section between the context percentage and the cost. Hidden until the session compacts at least once."
+        },
         "claudeSimpleStatsBar.pricing": {
           "type": "object",
           "default": {},

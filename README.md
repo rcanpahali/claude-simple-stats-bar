@@ -7,15 +7,15 @@
 
 Claude Code has no built-in status bar for session stats - this extension fills that gap, showing model, tokens, context left, and cost live in VS Code.
 
-![The Claude segment: total tokens, context used, and estimated cost](docs/images/statusbar-hero.png)
+![The Claude segment: total tokens, context used, compaction count, and estimated cost](docs/images/statusbar-hero.png)
 
 Minimal by default. Turn on `showModel` and `showSeverityTag` for the model name and the severity tag:
 
-![The Claude segment with the model name and severity tag turned on, in front of tokens, context percentage, and cost](docs/images/statusbar-full.png)
+![The Claude segment with the model name and severity tag turned on, in front of tokens, context percentage, compaction count, and cost](docs/images/statusbar-full.png)
 
 ## Features
 
-- A status bar segment shows total tokens, context used, and estimated cost - model name and severity tag are opt-in. It updates live as you chat.
+- A status bar segment shows total tokens, context used, compaction count, and estimated cost - model name and severity tag are opt-in. It updates live as you chat.
 - Hover the segment for a full token breakdown and the transcript path.
 - Click the segment for a session panel listing every session in the workspace, a 7-day spend chart, and spend by model.
 - Pricing and poll interval are both configurable.
@@ -33,6 +33,8 @@ There's no public API for Claude Code session telemetry. This extension reads th
 
 Context % is just your last message, not the whole session. It tells you if your next message will fit, not how much you've used so far. The optional severity tag colors that percentage: CALM under 50%, MED 50-69%, WARN 70-89%, CRIT 90% or higher.
 
+Once the session compacts, a sync icon and count appear after the context %. The count covers both manual `/compact` and auto-compact. Hover for the split.
+
 Hover the segment for a per-category token breakdown and the transcript path:
 
 ![Tooltip shown when hovering over the Claude segment, with a per-category token breakdown and the transcript path](docs/images/statusbar-hover.png)
@@ -45,7 +47,7 @@ Click the segment, or run **Claude Simple Stats Bar: Open Session Panel**:
 
 1. **Sessions in this workspace** - every transcript found here, with the primary one marked. Each row shows a timestamp to tell sessions apart: `last active <time>` for a still-running session, or a scaled `ended <time>` for one that's finished. Only the 6 most recent show by default - click **Show more sessions** to reveal the rest. With more than one session running, use **Make primary**, or the **Switch Primary Session** command, to pick which one shows in the status bar - the pick persists across VS Code restarts.
 2. **Last 7 days** - a spend chart and per-model breakdown, stored locally and pruned past 7 days.
-3. **Compaction** - a count of likely compaction events.
+3. **Compaction** - how many times the session has compacted, split into manual `/compact` and auto-compact, and when the last one happened.
 
 ## Settings
 
@@ -56,6 +58,7 @@ Click the segment, or run **Claude Simple Stats Bar: Open Session Panel**:
 | `claudeSimpleStatsBar.showContextBar`      | `false` | Show the 6-segment fill bar next to the context-usage tag.                |
 | `claudeSimpleStatsBar.showModel`           | `false` | Show the model name in the status bar.                                    |
 | `claudeSimpleStatsBar.showSeverityTag`     | `false` | Show the CALM/MED/WARN/CRIT severity tag next to the context %.           |
+| `claudeSimpleStatsBar.showCompactionCount` | `true`  | Show the compaction count after the context %, once the session compacts. |
 | `claudeSimpleStatsBar.pricing`             | `{}`    | Per-model USD rates per 1M tokens. See [Cost estimates](#cost-estimates). |
 
 ## Commands

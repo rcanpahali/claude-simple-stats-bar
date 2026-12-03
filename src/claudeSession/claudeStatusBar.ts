@@ -54,6 +54,7 @@ export class ClaudeSessionStatusBar implements vscode.Disposable {
   private showContextBar = false;
   private showModel = false;
   private showSeverityTag = false;
+  private showCompactionCount = true;
 
   constructor(context: vscode.ExtensionContext) {
     this.item = vscode.window.createStatusBarItem(
@@ -83,6 +84,7 @@ export class ClaudeSessionStatusBar implements vscode.Disposable {
     this.showContextBar = cfg.get<boolean>("showContextBar", false);
     this.showModel = cfg.get<boolean>("showModel", false);
     this.showSeverityTag = cfg.get<boolean>("showSeverityTag", false);
+    this.showCompactionCount = cfg.get<boolean>("showCompactionCount", true);
 
     const newPollIntervalMs = cfg.get<number>("pollIntervalMs", 2000);
     if (newPollIntervalMs !== this.pollIntervalMs || !this.pollTimer) {
@@ -152,11 +154,14 @@ export class ClaudeSessionStatusBar implements vscode.Disposable {
       ? `${severity.icon} ${contextSegment}`
       : bareContextSegment;
     const modelSegment = this.showModel ? `$(dashboard) ${usage.model ?? "claude"} · ` : "";
+    const compactionSegment =
+      this.showCompactionCount && usage.compactionCount > 0 ? `$(sync) ${usage.compactionCount} · ` : "";
 
     this.item.text =
       `${modelSegment}` +
       `$(pulse) ${formatTokenCount(totalTokens)} tok · ` +
       `${severitySegment} · ` +
+      `${compactionSegment}` +
       `$(credit-card) ${costLabel}`;
     this.item.tooltip = this.buildTooltip(usage, contextPct, costLabel);
 
@@ -211,7 +216,8 @@ export class ClaudeSessionStatusBar implements vscode.Disposable {
     md.appendMarkdown(`- $(graph-line) Context used (last turn): ~${contextPct}%\n`);
     if (usage.compactionCount > 0) {
       md.appendMarkdown(
-        `- $(refresh) Compacted ~${usage.compactionCount}x this session (heuristic)\n`
+        `- $(sync) Compacted ${usage.compactionCount}x this session ` +
+          `(${usage.manualCompactionCount} manual /compact · ${usage.autoCompactionCount} auto)\n`
       );
     }
     md.appendMarkdown(`- $(credit-card) Estimated cost: ${costLabel}\n`);

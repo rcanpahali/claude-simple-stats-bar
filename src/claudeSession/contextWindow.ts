@@ -1,7 +1,7 @@
 /**
  * Default context window sizes (in tokens) for the current Claude model lineup,
  * mirroring the id list in `pricing.ts`. Used to auto-detect the context-usage %
- * and compaction-heuristic scale from the transcript's model id, without requiring
+ * from the transcript's model id, without requiring
  * `claudeSimpleStatsBar.contextWindowTokens` to be set by hand.
  */
 export const DEFAULT_CONTEXT_WINDOW_TOKENS: Record<string, number> = {

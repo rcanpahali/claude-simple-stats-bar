@@ -100,6 +100,7 @@
   .toggle-row input { margin: 0; cursor: pointer; }
   .toggle-hint { color: var(--muted); font-size: 12.5px; }
   .toggle-hint code { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 11.5px; background: var(--line); padding: 1px 4px; border-radius: 3px; }
+  .compact-controls { margin-top: 28px; }
 
   .tiers {
     display: flex;
@@ -232,7 +233,7 @@
   <div class="panel active" id="panel-bar">
     <div class="barwrap">
       <div class="vsbar" id="bar">
-        <span id="modelSegment"><span class="ic">&#xeacd;</span>claude-sonnet-5 &middot; </span><span class="ic">&#xeb31;</span>2.3M tok &middot; <span id="severitySegment"><span class="ic" id="icon">&#xeb08;</span><span id="tag">CALM </span></span><span id="fill">▮▮▮▯▯▯</span><span id="gap">&nbsp;&nbsp;</span><span id="pct">45</span>% ctx &middot; <span class="ic">&#xeac9;</span>$1.506
+        <span id="modelSegment"><span class="ic">&#xeacd;</span>claude-sonnet-5 &middot; </span><span class="ic">&#xeb31;</span>2.3M tok &middot; <span id="severitySegment"><span class="ic" id="icon">&#xeb08;</span><span id="tag">CALM </span></span><span id="fill">▮▮▮▯▯▯</span><span id="gap">&nbsp;&nbsp;</span><span id="pct">45</span>% ctx &middot; <span id="compactSegment"><span class="ic compact-ic">&#xea77;</span><span class="compact-n">2</span> &middot; </span><span class="ic">&#xeac9;</span>$1.506
       </div>
     </div>
   </div>
@@ -249,6 +250,7 @@
           <li><span class="ic">&#xeb4b;</span>Cache write: 192,494</li>
           <li><span class="ic">&#xea82;</span>Cache read: 7,161,518</li>
           <li><span class="ic">&#xebe2;</span>Context used (last turn): ~<span id="pct-card">45</span>%</li>
+          <li id="compactLine"><span class="ic compact-ic">&#xea77;</span><span>Compacted <span class="compact-n">2</span>x this session (<span class="compact-split">1 manual /compact &middot; 1 auto</span>)</span></li>
           <li><span class="ic">&#xeac9;</span>Estimated cost: $3.687</li>
         </ul>
         <p class="path">Transcript: /Users/you/.claude/projects/-Users-you-my-project/1a2b3c4d-5e6f-4a1b-9c3d-7f8e9a0b1c2d.jsonl</p>
@@ -256,7 +258,7 @@
       </div>
       <div class="tooltip-bar">
         <div class="right">
-          <span id="modelSegment-mini"><span class="ic">&#xeacd;</span>claude-sonnet-5 &middot; </span><span class="ic">&#xeb31;</span>7.4M tok &middot; <span id="severitySegment-mini"><span class="ic" id="icon-mini">&#xeb08;</span><span id="tag-mini">CALM </span></span><span id="fill-mini">▮▮▮▯▯▯</span><span id="gap-mini">&nbsp;&nbsp;</span><span id="pct-mini">45</span>% ctx &middot; <span class="ic">&#xeac9;</span>$3.687
+          <span id="modelSegment-mini"><span class="ic">&#xeacd;</span>claude-sonnet-5 &middot; </span><span class="ic">&#xeb31;</span>7.4M tok &middot; <span id="severitySegment-mini"><span class="ic" id="icon-mini">&#xeb08;</span><span id="tag-mini">CALM </span></span><span id="fill-mini">▮▮▮▯▯▯</span><span id="gap-mini">&nbsp;&nbsp;</span><span id="pct-mini">45</span>% ctx &middot; <span id="compactSegment-mini"><span class="ic compact-ic">&#xea77;</span><span class="compact-n">2</span> &middot; </span><span class="ic">&#xeac9;</span>$3.687
         </div>
       </div>
     </div>
@@ -384,7 +386,7 @@
           </li>
         </ul>
         <button class="show-more" id="showMoreBtn">Show 8 more sessions</button>
-        <p class="compaction">Compacted ~2x this session (heuristic) &middot; last around 8/14/2026, 3:42:10 PM</p>
+        <p class="compaction" id="compactPanel">Compacted 2x this session (1 manual, 1 auto) &middot; last 8/14/2026, 3:42:10 PM</p>
 
         <h2>Last 7 days</h2>
         <svg width="336" height="140" class="chart">
@@ -428,6 +430,15 @@
         <input type="checkbox" id="showBar" />
         Show context bar <span class="toggle-hint">(<code>claudeSimpleStatsBar.showContextBar</code> setting, off by default &mdash; checked adds the 6-segment fill bar next to the icon, tag, and percentage)</span>
       </label>
+
+      <div class="compact-controls">
+        <label>compactions this session <b id="compactLabel">2</b></label>
+        <input type="range" id="compactSlider" min="0" max="5" value="2" step="1" />
+      </div>
+      <label class="toggle-row">
+        <input type="checkbox" id="showCompactionCount" checked />
+        Show compaction count <span class="toggle-hint">(<code>claudeSimpleStatsBar.showCompactionCount</code> setting, on by default &mdash; adds its own section between ctx and cost, counting manual <code>/compact</code> and auto-compact; hidden until the first compaction)</span>
+      </label>
     </div>
 
     <div class="tiers">
@@ -449,7 +460,7 @@
       </div>
     </div>
 
-    <footer>&ldquo;medium&rdquo; and the <code>$(graph-line)</code> icon are placeholders for the new tier &mdash; rename or swap the icon if something else reads better. The <code>CALM</code>/<code>MED</code>/<code>WARN</code>/<code>CRIT</code> tag is new too &mdash; drop it if the icon + bar already read clearly enough on their own. Set a level here, then switch to the <b>Tooltip</b> tab to see it reflected in the status bar row underneath the hover card &mdash; the ctx gauge is status-bar-only, so the card itself doesn't repeat it. The <b>Session panel</b> tab has no ctx gauge at all &mdash; that indicator is only per-turn, so it doesn't map cleanly onto a list of sessions. Uncheck &ldquo;Show model&rdquo; and &ldquo;Show severity tag&rdquo; above to preview the minimal look &mdash; both toggles only affect the status bar (and its mirrored row in the Tooltip tab); the tooltip card's own &ldquo;Model:&rdquo; line and the Session panel are unaffected either way.</footer>
+    <footer>&ldquo;medium&rdquo; and the <code>$(graph-line)</code> icon are placeholders for the new tier &mdash; rename or swap the icon if something else reads better. The <code>CALM</code>/<code>MED</code>/<code>WARN</code>/<code>CRIT</code> tag is new too &mdash; drop it if the icon + bar already read clearly enough on their own. Set a level here, then switch to the <b>Tooltip</b> tab to see it reflected in the status bar row underneath the hover card &mdash; the ctx gauge is status-bar-only, so the card itself doesn't repeat it. The <b>Session panel</b> tab has no ctx gauge at all &mdash; that indicator is only per-turn, so it doesn't map cleanly onto a list of sessions. Uncheck &ldquo;Show model&rdquo; and &ldquo;Show severity tag&rdquo; above to preview the minimal look &mdash; both toggles only affect the status bar (and its mirrored row in the Tooltip tab); the tooltip card's own &ldquo;Model:&rdquo; line and the Session panel are unaffected either way. The compaction slider drives the new <code>$(sync)</code> section between ctx and cost, the tooltip&rsquo;s &ldquo;Compacted&rdquo; line, and the Session panel note. Drag it to 0 to see the section hide. The bar shows the total; the manual/auto split appears only in the tooltip and panel.</footer>
   </div>
 </div>
 
@@ -546,6 +557,38 @@
   showModel.addEventListener('change', applyToggleVisibility);
   showSeverityTag.addEventListener('change', applyToggleVisibility);
   applyToggleVisibility();
+
+  const compactSlider = document.getElementById('compactSlider');
+  const compactLabel = document.getElementById('compactLabel');
+  const showCompactionCount = document.getElementById('showCompactionCount');
+  const compactSegment = document.getElementById('compactSegment');
+  const compactSegmentMini = document.getElementById('compactSegment-mini');
+  const compactLine = document.getElementById('compactLine');
+  const compactPanel = document.getElementById('compactPanel');
+
+  // Mirrors the extension: the bar section and tooltip line only appear once the
+  // session has compacted at least once; the panel always has a line.
+  function renderCompaction() {
+    const n = Number(compactSlider.value);
+    const manual = Math.ceil(n / 2);
+    const auto = n - manual;
+    compactLabel.textContent = String(n);
+    document.querySelectorAll('.compact-n').forEach((el) => { el.textContent = String(n); });
+    document.querySelectorAll('.compact-split').forEach((el) => {
+      el.innerHTML = `${manual} manual /compact &middot; ${auto} auto`;
+    });
+    const showInBar = showCompactionCount.checked && n > 0;
+    compactSegment.style.display = showInBar ? '' : 'none';
+    compactSegmentMini.style.display = showInBar ? '' : 'none';
+    compactLine.style.display = n > 0 ? '' : 'none';
+    compactPanel.innerHTML = n > 0
+      ? `Compacted ${n}x this session (${manual} manual, ${auto} auto) &middot; last 8/14/2026, 3:42:10 PM`
+      : 'No compaction this session.';
+  }
+
+  compactSlider.addEventListener('input', renderCompaction);
+  showCompactionCount.addEventListener('change', renderCompaction);
+  renderCompaction();
 
   const sessionList = document.getElementById('sessionList');
   const showMoreBtn = document.getElementById('showMoreBtn');
