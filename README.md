@@ -68,7 +68,7 @@ Click the segment, or run **Claude Simple Stats Bar: Open Session Panel**:
 
 ## Cost estimates
 
-Built-in USD rates ship for the current Sonnet/Opus/Haiku/Fable lineup (as of 2026-10), so cost shows without any setup. Anthropic's pricing changes over time - verify current rates before relying on this for anything beyond a rough estimate. Override a model's rate, or add one that isn't built in, via `claudeSimpleStatsBar.pricing`:
+Built-in USD rates cover the current Sonnet/Opus/Haiku/Fable lineup (as of 2026-12), so cost works without setup. Treat it as a rough estimate, since pricing changes. Override or add a model's rate via `claudeSimpleStatsBar.pricing`:
 
 ```json
 {

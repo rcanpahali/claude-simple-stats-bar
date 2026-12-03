@@ -22,4 +22,18 @@ Reconciles `DEFAULT_PRICING` in [src/claudeSession/pricing.ts](../../../src/clau
 5. Add a changeset as described in [CLAUDE.md](../../../CLAUDE.md) (`patch` for changed rates, `minor` when adding a model) — one short line per changed model, old rate → new rate, no rationale or source link.
 6. Run `npm run compile` to confirm the file still typechecks.
 
-Done when every model id in the table has been checked against this run's fetched source — report a per-model old-→-new diff covering all five rates (or "unchanged") rather than just the final numbers, so the change is reviewable before committing.
+Done when every model id in the table has been checked against this run's fetched source.
+
+## Report format
+
+End with one simple table, one row per model id in `DEFAULT_PRICING` (plus a row for any model you added), with a status column saying whether anything changed:
+
+| Model | Status |
+|---|---|
+| claude-sonnet-5 | Unchanged |
+| claude-opus-5-5 | Changed: output $20 → $18 |
+| claude-fable-5-2 | Added: $8/$40, $10 cache write, $0.20 cache read |
+
+- Existing models with no differences say "Unchanged" — don't list their rates.
+- Changed models name only the rates that moved, old → new.
+- Below the table, add one line for models deliberately skipped (limited availability, older generations, retired) and one line stating whether anything needed updating at all.
