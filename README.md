@@ -5,49 +5,53 @@
 [![VS Code](https://img.shields.io/badge/VS%20Code-%5E1.90.0-blue?logo=visualstudiocode)](https://code.visualstudio.com/)
 [![License: MIT](https://img.shields.io/github/license/rcanpahali/claude-simple-stats-bar)](LICENSE)
 
-Claude Code has no built-in status bar for session stats - this extension fills that gap, showing model, tokens, context left, and cost live in VS Code.
+Claude Code has no built-in status bar for session stats - this extension fills that gap, showing tokens, context left, session cost, and what you've spent today in this workspace live in VS Code.
 
-![The Claude segment: total tokens, context used, compaction count, and estimated cost](docs/images/statusbar-hero.png)
+![The Claude segment: total tokens, context used, compaction count, session cost, and today's spend](docs/images/statusbar-hero.png)
 
-Minimal by default. Turn on `showModel` and `showSeverityTag` for the model name and the severity tag:
+Minimal by default. Turn on `showModel` for the model name:
 
-![The Claude segment with the model name and severity tag turned on, in front of tokens, context percentage, compaction count, and cost](docs/images/statusbar-full.png)
+![The Claude segment with the model name turned on, in front of tokens, context percentage, compaction count, session cost, and today's spend](docs/images/statusbar-full.png)
 
 ## Features
 
-- A status bar segment shows total tokens, context used, compaction count, and estimated cost - model name and severity tag are opt-in. It updates live as you chat.
-- Hover the segment for a full token breakdown and the transcript path.
-- Click the segment for a session panel listing every session in the workspace, a 7-day spend chart, and spend by model.
-- Pricing and poll interval are both configurable.
-
-## Where the data comes from
-
-There's no public API for Claude Code session telemetry. This extension reads the same `.jsonl` transcript files Claude Code already writes to disk, under `~/.claude/projects/<workspace-path-with-slashes-replaced-by-dashes>/<session-id>.jsonl`. It scans every folder in a (possibly multi-root) workspace for a matching directory and picks the most recently modified file as primary, re-parsing it on file changes plus a periodic poll as a fallback.
-
-## Requirements
-
-- VS Code 1.90 or newer.
-- The Claude Code CLI, writing transcripts locally under `~/.claude/projects/`. This extension has no other data source.
+- Live status bar segment: tokens, context %, session cost, and today's spend in this workspace.
+- Hover for the token breakdown and this month's spend.
+- Click for a session panel with a 7 or 30-day spend chart and spend by model.
+- Configurable pricing and poll interval.
 
 ## Claude segment
 
-Context % is just your last message, not the whole session. It tells you if your next message will fit, not how much you've used so far. The optional severity tag colors that percentage: CALM under 50%, MED 50-69%, WARN 70-89%, CRIT 90% or higher.
-
-Once the session compacts, a sync icon and count appear after the context %. The count covers both manual `/compact` and auto-compact. Hover for the split.
-
-Hover the segment for a per-category token breakdown and the transcript path:
-
-![Tooltip shown when hovering over the Claude segment, with a per-category token breakdown and the transcript path](docs/images/statusbar-hover.png)
+- **Context %** is your last message only, not the whole session - it tells you whether your next message will fit.
+- **`$X today`** is this workspace's spend since midnight (subagent runs included). A session counts toward the day it started. Hide it with `showTodayCost`.
+- **Compaction count** appears once the session compacts (manual and auto-compact combined).
+- Costs are truncated to whole cents (`$3.687` shows as `$3.68`).
 
 ## Session panel
 
 Click the segment, or run **Claude Simple Stats Bar: Open Session Panel**:
 
-![Session panel showing sessions in this workspace with last-active/ended timestamps, a "Show more sessions" link, an Extension Settings button, a compaction note, a 7-day spend chart, and spend by model](docs/images/panel-anatomy.png)
+![Session panel showing sessions in this workspace with last-active/ended timestamps, a "Show more sessions" link, an Extension Settings button, a compaction note, today's and this month's spend, a 7/30-day spend chart, and spend by model](docs/images/panel-anatomy.png)
 
 1. **Sessions in this workspace** - every transcript found here, with the primary one marked. Each row shows a timestamp to tell sessions apart: `last active <time>` for a still-running session, or a scaled `ended <time>` for one that's finished. Only the 6 most recent show by default - click **Show more sessions** to reveal the rest. With more than one session running, use **Make primary**, or the **Switch Primary Session** command, to pick which one shows in the status bar - the pick persists across VS Code restarts.
-2. **Last 7 days** - a spend chart and per-model breakdown, stored locally and pruned past 7 days.
-3. **Compaction** - how many times the session has compacted, split into manual `/compact` and auto-compact, and when the last one happened.
+2. **Today / This month** - spend in this workspace, with this month meaning the calendar month so far. Turns on models without a price count as $0, and a note says how many.
+3. **Last 7 / 30 days** - a spend chart and per-model breakdown for the range picked with the **7 days / 30 days** toggle (remembered across restarts, default 7). Kept locally for 35 days; Claude Code itself deletes transcripts after about 30 days, so a first run can only show what is still on disk.
+4. **Compaction** - how many times the session has compacted, split into manual `/compact` and auto-compact, and when the last one happened.
+
+## Hover tooltip
+
+Hover the segment for a per-category token breakdown, this session's estimated cost, this workspace's spend today and this month, and the transcript path. Turns on models without a price count as $0, and a note says how many:
+
+![Tooltip shown when hovering over the Claude segment, with a per-category token breakdown, session cost, today's and this month's spend, and the transcript path](docs/images/statusbar-hover.png)
+
+## Where the data comes from
+
+There's no public API for Claude Code session telemetry. This extension reads the same `.jsonl` transcript files Claude Code already writes to disk, under `~/.claude/projects/<workspace-path-with-slashes-replaced-by-dashes>/<session-id>.jsonl`. It scans every folder in a (possibly multi-root) workspace for a matching directory and picks the most recently modified file as primary, re-parsing it on file changes plus a periodic poll as a fallback. Today's and this month's spend cover this workspace's project folder(s) only, re-reading only transcripts that changed (at most every 30 seconds). Subagent runs (`<session-id>/subagents/*.jsonl`) count toward the session that spawned them, and turns copied into a resumed or forked session are counted once.
+
+## Requirements
+
+- VS Code 1.90 or newer.
+- The Claude Code CLI, writing transcripts locally under `~/.claude/projects/`. This extension has no other data source.
 
 ## Settings
 
@@ -55,10 +59,9 @@ Click the segment, or run **Claude Simple Stats Bar: Open Session Panel**:
 | ------------------------------------------ | ------- | ------------------------------------------------------------------------- |
 | `claudeSimpleStatsBar.pollIntervalMs`      | `2000`  | How often to re-check the transcript file.                                |
 | `claudeSimpleStatsBar.contextWindowTokens` | `0`     | Override the model's context window size. `0` auto-detects.               |
-| `claudeSimpleStatsBar.showContextBar`      | `false` | Show the 6-segment fill bar next to the context-usage tag.                |
 | `claudeSimpleStatsBar.showModel`           | `false` | Show the model name in the status bar.                                    |
-| `claudeSimpleStatsBar.showSeverityTag`     | `false` | Show the CALM/MED/WARN/CRIT severity tag next to the context %.           |
 | `claudeSimpleStatsBar.showCompactionCount` | `true`  | Show the compaction count after the context %, once the session compacts. |
+| `claudeSimpleStatsBar.showTodayCost`       | `true`  | Show today's spend (this workspace) after the session cost.               |
 | `claudeSimpleStatsBar.pricing`             | `{}`    | Per-model USD rates per 1M tokens. See [Cost estimates](#cost-estimates). |
 
 ## Commands

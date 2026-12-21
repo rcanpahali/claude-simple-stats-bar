@@ -43,6 +43,40 @@ export function findLatestTranscript(dir: string): string | undefined {
 export interface TranscriptFileInfo {
   file: string;
   mtimeMs: number;
+  size: number;
+  birthtimeMs: number;
+  /** For a subagent transcript: the session transcript that spawned it. */
+  parent?: string;
+}
+
+/**
+ * Subagent runs (Task tool etc.) write their own transcripts next to the session that spawned them:
+ * `<project>/<session-id>/subagents/agent-*.jsonl`. Their spend belongs to that parent session.
+ */
+export function findSessionSubagentTranscripts(sessionFile: string): TranscriptFileInfo[] {
+  const dir = path.join(sessionFile.replace(/\.jsonl$/, ""), "subagents");
+  const results = findAllTranscripts([dir]);
+  return results.map((info) => ({ ...info, parent: sessionFile }));
+}
+
+/** Subagent transcripts of every session found directly under the given project directories. */
+export function findSubagentTranscripts(projectDirs: readonly string[]): TranscriptFileInfo[] {
+  const results: TranscriptFileInfo[] = [];
+  for (const dir of projectDirs) {
+    let sessionIds: string[];
+    try {
+      sessionIds = fs
+        .readdirSync(dir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name);
+    } catch {
+      continue;
+    }
+    for (const id of sessionIds) {
+      results.push(...findSessionSubagentTranscripts(path.join(dir, `${id}.jsonl`)));
+    }
+  }
+  return results;
 }
 
 /** Lists every .jsonl transcript across the given directories, most recently modified first. */
@@ -63,8 +97,8 @@ export function findAllTranscripts(dirs: readonly string[]): TranscriptFileInfo[
     for (const name of names) {
       const full = path.join(dir, name);
       try {
-        const mtimeMs = fs.statSync(full).mtimeMs;
-        results.push({ file: full, mtimeMs });
+        const stat = fs.statSync(full);
+        results.push({ file: full, mtimeMs: stat.mtimeMs, size: stat.size, birthtimeMs: stat.birthtimeMs });
       } catch {
         continue;
       }

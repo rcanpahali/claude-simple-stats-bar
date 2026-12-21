@@ -25,6 +25,8 @@ export interface UsageTotals {
 
 /** Token usage for a single assistant turn, with the timestamp it actually happened at (not when it was observed). */
 export interface TranscriptTurn {
+  /** `message.id` of the API response; resumed/forked sessions copy their parent's turns with the same id. */
+  messageId?: string;
   timestamp?: string;
   model?: string;
   inputTokens: number;
@@ -135,6 +137,7 @@ export function parseTranscriptWithTurns(
     if (turnModel) totals.model = turnModel;
 
     turns.push({
+      messageId: typeof messageId === "string" ? messageId : undefined,
       timestamp: typeof timestamp === "string" ? timestamp : undefined,
       model: turnModel,
       inputTokens: input,

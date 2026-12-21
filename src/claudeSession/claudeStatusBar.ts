@@ -1,12 +1,28 @@
 import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
-import { parseTranscriptWithTurns, TranscriptTurn, UsageTotals } from "./transcriptParser";
-import { estimateCostUsd, ModelPricing, resolvePricing } from "./pricing";
+import { parseTranscriptWithTurns, UsageTotals } from "./transcriptParser";
+import { estimateCostUsd, formatUsd, ModelPricing, resolvePricing } from "./pricing";
 import { SessionManager } from "./sessionManager";
 import { ClaudeSessionPanel, PanelSessionInfo } from "./panel";
 import { activeSessionLabel, fallbackSessionLabel, loadSessionNames, shortSessionId } from "./sessionNames";
-import { formatLocalDate, HistoryStore, loadHistory, pruneOldDays, recordTranscriptUsage, saveHistory } from "./history";
+import {
+  lastNDates,
+  monthToDateDates,
+  SpendHistory,
+  SpendSummary,
+  sumDays,
+  unpricedTurnCount,
+} from "./history";
+import {
+  findAllTranscripts,
+  findSessionSubagentTranscripts,
+  findSubagentTranscripts,
+  TranscriptFileInfo,
+} from "./transcriptLocator";
+
+/** How often the scan of this workspace's transcripts for changes may run (the primary session still refreshes every poll). */
+const FULL_SCAN_INTERVAL_MS = 30_000;
 
 function formatTokenCount(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
@@ -14,47 +30,29 @@ function formatTokenCount(n: number): string {
   return `${n}`;
 }
 
-const CONTEXT_BAR_WIDTH = 6;
-
-function formatContextBar(pct: number, width = CONTEXT_BAR_WIDTH): string {
-  const clamped = Math.max(0, Math.min(100, pct));
-  const filled = Math.round((clamped / 100) * width);
-  return "▮".repeat(filled) + "▯".repeat(width - filled);
-}
-
-interface ContextSeverity {
-  icon: string;
-  tag: string;
-}
-
-function contextSeverity(pct: number): ContextSeverity {
-  if (pct >= 90) return { icon: "$(flame)", tag: "CRIT" };
-  if (pct >= 70) return { icon: "$(warning)", tag: "WARN" };
-  if (pct >= 50) return { icon: "$(graph-line)", tag: "MED" };
-  return { icon: "$(hubot)", tag: "CALM" };
-}
-
 export class ClaudeSessionStatusBar implements vscode.Disposable {
   private readonly item: vscode.StatusBarItem;
   private readonly sessionManager: SessionManager;
   private readonly panel: ClaudeSessionPanel;
-  private readonly historyStorageDir?: string;
-  private readonly historyStore: HistoryStore;
+  private readonly history: SpendHistory;
 
   private watcher?: fs.FSWatcher;
   private pollTimer?: ReturnType<typeof setInterval>;
   private currentFile?: string;
-  private lastUsage?: UsageTotals;
-  private lastTurns?: TranscriptTurn[];
+
+  /** Parsed totals per transcript, reused until the file's size/mtime or the context-window override changes. */
+  private readonly usageCache = new Map<string, { stamp: string; override: number; totals: UsageTotals }>();
+  private scanning = false;
+  private lastScanMs = 0;
+  private disposed = false;
 
   /** 0 means "auto-detect from the model" — see `contextWindow.ts`. */
   private contextWindowTokens = 0;
   private pollIntervalMs = 2000;
   private pricing: Record<string, ModelPricing> = {};
-  private showContextBar = false;
   private showModel = false;
-  private showSeverityTag = false;
   private showCompactionCount = true;
+  private showTodayCost = true;
 
   constructor(context: vscode.ExtensionContext) {
     this.item = vscode.window.createStatusBarItem(
@@ -64,15 +62,19 @@ export class ClaudeSessionStatusBar implements vscode.Disposable {
     this.item.command = "claudeSimpleStatsBar.openPanel";
 
     this.sessionManager = new SessionManager(context.workspaceState);
-    this.panel = new ClaudeSessionPanel((file) => {
-      this.sessionManager.setManualPrimary(file);
-      this.refresh();
-    });
+    this.panel = new ClaudeSessionPanel(
+      (file) => {
+        this.sessionManager.setManualPrimary(file);
+        this.refresh();
+      },
+      () => this.refresh(),
+      context.globalState
+    );
 
-    this.historyStorageDir = context.storageUri?.fsPath;
-    this.historyStore = this.historyStorageDir
-      ? loadHistory(this.historyStorageDir)
-      : { fileWatermarks: {}, daily: {} };
+    this.history = new SpendHistory(context.globalStorageUri.fsPath);
+    // Spend history used to live per workspace; that store is superseded and no longer read.
+    const legacyDir = context.storageUri?.fsPath;
+    if (legacyDir) fs.rmSync(path.join(legacyDir, "history.json"), { force: true });
 
     this.reloadConfig();
   }
@@ -81,10 +83,9 @@ export class ClaudeSessionStatusBar implements vscode.Disposable {
     const cfg = vscode.workspace.getConfiguration("claudeSimpleStatsBar");
     this.contextWindowTokens = cfg.get<number>("contextWindowTokens", 0);
     this.pricing = resolvePricing(cfg.get<Record<string, ModelPricing>>("pricing", {}));
-    this.showContextBar = cfg.get<boolean>("showContextBar", false);
     this.showModel = cfg.get<boolean>("showModel", false);
-    this.showSeverityTag = cfg.get<boolean>("showSeverityTag", false);
     this.showCompactionCount = cfg.get<boolean>("showCompactionCount", true);
+    this.showTodayCost = cfg.get<boolean>("showTodayCost", true);
 
     const newPollIntervalMs = cfg.get<number>("pollIntervalMs", 2000);
     if (newPollIntervalMs !== this.pollIntervalMs || !this.pollTimer) {
@@ -109,26 +110,97 @@ export class ClaudeSessionStatusBar implements vscode.Disposable {
     }
   }
 
-  refresh(): void {
-    const primary = this.sessionManager.resolvePrimary();
+  /** Parses a transcript unless it is unchanged since the last parse, and records its turns in the spend history. */
+  private loadUsage(info: TranscriptFileInfo): UsageTotals {
+    const stamp = `${info.size}:${info.mtimeMs}`;
+    const hit = this.usageCache.get(info.file);
+    if (hit && hit.stamp === stamp && hit.override === this.contextWindowTokens) return hit.totals;
 
-    if (!primary) {
+    const { totals, turns } = parseTranscriptWithTurns(info.file, this.contextWindowTokens);
+    this.history.ingest(info.file, info, turns);
+    this.usageCache.set(info.file, { stamp, override: this.contextWindowTokens, totals });
+    return totals;
+  }
+
+  /** Records a transcript's turns in the spend history unless it is unchanged since last time. */
+  private recordSpend(info: TranscriptFileInfo): void {
+    if (this.history.isCurrent(info.file, info)) return;
+    const { turns } = parseTranscriptWithTurns(info.file, this.contextWindowTokens);
+    this.history.ingest(info.file, info, turns);
+  }
+
+  /**
+   * Reads every transcript of this workspace's projects (sessions and their subagent runs) that
+   * changed since the stored history, yielding between files so a first-time rebuild of a big
+   * project never blocks the extension host.
+   */
+  private async scanAllTranscripts(): Promise<void> {
+    if (this.scanning) return;
+    this.scanning = true;
+    try {
+      const dirs = this.sessionManager.projectDirs();
+      const files = [...findAllTranscripts(dirs), ...findSubagentTranscripts(dirs)];
+      for (const info of files) {
+        if (this.disposed) return;
+        if (this.history.isCurrent(info.file, info)) continue;
+        this.recordSpend(info);
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
+      this.history.prune();
+      this.history.save();
+    } finally {
+      this.scanning = false;
+      this.lastScanMs = Date.now();
+    }
+    if (!this.disposed) this.refresh();
+  }
+
+  private maybeScan(): void {
+    if (!this.scanning && Date.now() - this.lastScanMs >= FULL_SCAN_INTERVAL_MS) {
+      void this.scanAllTranscripts();
+    }
+  }
+
+  refresh(): void {
+    this.maybeScan();
+
+    const primary = this.sessionManager.resolvePrimary();
+    const sessions = this.sessionManager.listSessions();
+    const sessionNames = loadSessionNames();
+
+    // Load first: parsing records new turns, and the summary must include them.
+    const usageByFile = new Map<string, UsageTotals>();
+    for (const s of sessions) usageByFile.set(s.file, this.loadUsage(s));
+    // The live session's subagents are picked up on every refresh; the periodic scan covers the rest.
+    if (primary) for (const sub of findSessionSubagentTranscripts(primary)) this.recordSpend(sub);
+    const spend = this.history.summary(this.pricing, this.sessionManager.projectDirs());
+
+    const panelSessions: PanelSessionInfo[] = sessions.map((s) => {
+      const usage = usageByFile.get(s.file)!;
+      const sessionId = path.basename(s.file, ".jsonl");
+      const liveName = sessionNames.get(sessionId);
+      const name = liveName ? activeSessionLabel(liveName, s.mtimeMs) : fallbackSessionLabel(sessionId, s.mtimeMs);
+      return { file: s.file, name, usage, cost: this.sessionCostOf(s.file, usage, spend), isPrimary: s.file === primary };
+    });
+
+    this.history.saveIfDue();
+
+    const now = new Date();
+    const todaySegment = this.showTodayCost ? ` · ${formatUsd(sumDays(spend, lastNDates(1, now)))} today` : "";
+    const usage = primary ? usageByFile.get(primary) : undefined;
+
+    // No transcript in this workspace means nothing to total, so there is no today figure either.
+    if (!primary || !usage) {
       this.watcher?.close();
       this.watcher = undefined;
       this.currentFile = undefined;
-      this.lastUsage = undefined;
-      this.lastTurns = undefined;
       this.item.text = "$(hubot) no session";
-      this.item.tooltip = "No Claude Code session transcript found for this workspace.";
-      if (this.panel.isVisible) this.panel.update([], this.historyStore);
+      this.item.tooltip = this.buildNoSessionTooltip(spend, now);
+      if (this.panel.isVisible) this.panel.update(panelSessions, spend);
       return;
     }
 
     this.ensureWatching(primary);
-
-    const { totals: usage, turns } = parseTranscriptWithTurns(primary, this.contextWindowTokens);
-    this.lastUsage = usage;
-    this.lastTurns = turns;
 
     const totalTokens =
       usage.inputTokens +
@@ -141,18 +213,8 @@ export class ClaudeSessionStatusBar implements vscode.Disposable {
       Math.round((usage.lastTurnInputTokens / usage.contextWindowTokens) * 100)
     );
 
-    const cost = estimateCostUsd(usage, this.pricing);
-    const costLabel = cost === undefined ? "n/a" : `$${cost.toFixed(3)}`;
-    const severity = contextSeverity(contextPct);
-    const contextSegment = this.showContextBar
-      ? `${severity.tag} ${formatContextBar(contextPct)}  ${contextPct}% ctx`
-      : `${severity.tag}  ${contextPct}% ctx`;
-    const bareContextSegment = this.showContextBar
-      ? `${formatContextBar(contextPct)}  ${contextPct}% ctx`
-      : `${contextPct}% ctx`;
-    const severitySegment = this.showSeverityTag
-      ? `${severity.icon} ${contextSegment}`
-      : bareContextSegment;
+    const cost = this.sessionCostOf(primary, usage, spend);
+    const costLabel = cost === undefined ? "n/a" : formatUsd(cost);
     const modelSegment = this.showModel ? `$(dashboard) ${usage.model ?? "claude"} · ` : "";
     const compactionSegment =
       this.showCompactionCount && usage.compactionCount > 0 ? `$(sync) ${usage.compactionCount} · ` : "";
@@ -160,50 +222,54 @@ export class ClaudeSessionStatusBar implements vscode.Disposable {
     this.item.text =
       `${modelSegment}` +
       `$(pulse) ${formatTokenCount(totalTokens)} tok · ` +
-      `${severitySegment} · ` +
+      `${contextPct}% ctx · ` +
       `${compactionSegment}` +
-      `$(credit-card) ${costLabel}`;
-    this.item.tooltip = this.buildTooltip(usage, contextPct, costLabel);
-
-    this.updateSessionsAndHistory(primary);
-  }
-
-  private updateSessionsAndHistory(primaryFile: string): void {
-    const sessions = this.sessionManager.listSessions();
-    const today = formatLocalDate(new Date());
-    const sessionNames = loadSessionNames();
-    const panelSessions: PanelSessionInfo[] = [];
-
-    for (const s of sessions) {
-      const isPrimaryWithCache = s.file === primaryFile && this.lastUsage && this.lastTurns;
-      const { totals: usage, turns } = isPrimaryWithCache
-        ? { totals: this.lastUsage!, turns: this.lastTurns! }
-        : parseTranscriptWithTurns(s.file, this.contextWindowTokens);
-      const cost = estimateCostUsd(usage, this.pricing);
-      const sessionId = path.basename(s.file, ".jsonl");
-      const liveName = sessionNames.get(sessionId);
-      const name = liveName ? activeSessionLabel(liveName, s.mtimeMs) : fallbackSessionLabel(sessionId, s.mtimeMs);
-      panelSessions.push({ file: s.file, name, usage, cost, isPrimary: s.file === primaryFile });
-
-      if (this.historyStorageDir) {
-        recordTranscriptUsage(this.historyStore, s.file, turns, this.pricing, today);
-      }
-    }
-
-    if (this.historyStorageDir) {
-      pruneOldDays(this.historyStore, today);
-      saveHistory(this.historyStorageDir, this.historyStore);
-    }
+      `$(credit-card) ${costLabel}${todaySegment}`;
+    this.item.tooltip = this.buildTooltip(usage, contextPct, costLabel, spend, now);
 
     if (this.panel.isVisible) {
-      this.panel.update(panelSessions, this.historyStore);
+      this.panel.update(panelSessions, spend);
     }
+  }
+
+  /** Cost of the turns this transcript owns (turns copied from a parent session excluded), falling back to a whole-file estimate. */
+  private sessionCostOf(file: string, usage: UsageTotals, spend: SpendSummary): number | undefined {
+    return spend.sessionCost.has(file) ? spend.sessionCost.get(file) : estimateCostUsd(usage, this.pricing);
+  }
+
+  private appendSpendLines(md: vscode.MarkdownString, spend: SpendSummary, now: Date): void {
+    md.appendMarkdown(
+      `- $(calendar) Today (this workspace): ${formatUsd(sumDays(spend, lastNDates(1, now)))}\n` +
+        `- $(calendar) This month (this workspace): ${formatUsd(sumDays(spend, monthToDateDates(now)))}\n`
+    );
+  }
+
+  private appendUnpricedNote(md: vscode.MarkdownString, spend: SpendSummary, now: Date): void {
+    const unpriced = unpricedTurnCount(spend, now);
+    if (unpriced > 0) {
+      md.appendMarkdown(
+        `\n_${unpriced} turn${unpriced === 1 ? "" : "s"} on unpriced models ${unpriced === 1 ? "is" : "are"} not included in today / this month._\n`
+      );
+    }
+  }
+
+  private buildNoSessionTooltip(spend: SpendSummary, now: Date): vscode.MarkdownString {
+    const md = new vscode.MarkdownString();
+    md.supportThemeIcons = true;
+    md.appendMarkdown("**$(hubot) Claude Code Session**\n\n");
+    md.appendMarkdown("No Claude Code session transcript found for this workspace.\n\n");
+    this.appendSpendLines(md, spend, now);
+    this.appendUnpricedNote(md, spend, now);
+    md.appendMarkdown(`\nClick for the full session panel (all sessions, 7/30-day history).`);
+    return md;
   }
 
   private buildTooltip(
     usage: UsageTotals,
     contextPct: number,
-    costLabel: string
+    costLabel: string,
+    spend: SpendSummary,
+    now: Date
   ): vscode.MarkdownString {
     const md = new vscode.MarkdownString();
     md.supportThemeIcons = true;
@@ -220,18 +286,21 @@ export class ClaudeSessionStatusBar implements vscode.Disposable {
           `(${usage.manualCompactionCount} manual /compact · ${usage.autoCompactionCount} auto)\n`
       );
     }
-    md.appendMarkdown(`- $(credit-card) Estimated cost: ${costLabel}\n`);
+    md.appendMarkdown(`- $(credit-card) Estimated cost (this session): ${costLabel}\n`);
+    this.appendSpendLines(md, spend, now);
     md.appendMarkdown(`\nTranscript: \`${this.currentFile}\`\n`);
+    this.appendUnpricedNote(md, spend, now);
     if (costLabel === "n/a") {
       md.appendMarkdown(
         "\n_Unknown model — set `claudeSimpleStatsBar.pricing` to enable a cost estimate for it._"
       );
     }
-    md.appendMarkdown(`\n\nClick for the full session panel (all sessions, 7-day history).`);
+    md.appendMarkdown(`\n\nClick for the full session panel (all sessions, 7/30-day history).`);
     return md;
   }
 
   openPanel(): void {
+    this.lastScanMs = 0;
     this.panel.reveal();
     this.refresh();
   }
@@ -265,6 +334,8 @@ export class ClaudeSessionStatusBar implements vscode.Disposable {
   }
 
   dispose(): void {
+    this.disposed = true;
+    this.history.save();
     this.watcher?.close();
     if (this.pollTimer) clearInterval(this.pollTimer);
     this.panel.dispose();

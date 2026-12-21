@@ -1,4 +1,4 @@
-<title>Rule Ticks Prototype</title>
+<title>Status Bar, Tooltip and Panel Prototype</title>
 <style>
   @font-face {
     font-family: 'codicon';
@@ -77,16 +77,6 @@
 
   input[type="range"] { width: 100%; accent-color: var(--ink); }
 
-  .ticks {
-    position: relative;
-    height: 22px;
-    margin-top: 2px;
-    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-    font-size: 10.5px;
-    color: var(--muted);
-  }
-  .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
-  .ticks .mark { position: absolute; top: -14px; width: 1px; height: 8px; background: var(--line); }
 
   .toggle-row {
     display: flex;
@@ -102,28 +92,6 @@
   .toggle-hint code { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 11.5px; background: var(--line); padding: 1px 4px; border-radius: 3px; }
   .compact-controls { margin-top: 28px; }
 
-  .tiers {
-    display: flex;
-    gap: 8px;
-    margin-top: 24px;
-    flex-wrap: wrap;
-  }
-  .tier {
-    flex: 1 1 120px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 10px 12px;
-    font-size: 12.5px;
-    transition: border-color .15s, opacity .15s;
-    opacity: .5;
-  }
-  .tier.active { opacity: 1; border-color: currentColor; }
-  .tier .name { font-weight: 600; display: flex; align-items: center; gap: 5px; margin-bottom: 2px; }
-  .tier .range { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .tier.calm { color: var(--calm); }
-  .tier.elevated { color: var(--elevated); }
-  .tier.warning { color: var(--warn); }
-  .tier.critical { color: var(--crit); }
 
   footer { margin-top: 32px; font-size: 12.5px; color: var(--muted); }
 
@@ -142,8 +110,8 @@
   .panel { display: none; }
   .panel.active { display: block; }
 
-  .severity-controls { display: none; }
-  .severity-controls.active { display: block; }
+  .bar-controls { display: none; }
+  .bar-controls.active { display: block; }
 
   .tooltip-stage { background: #1e1e1e; border-radius: 8px; padding: 20px 20px 0; overflow: hidden; }
   .card {
@@ -214,14 +182,27 @@
   .panel-body .chart .bar { fill: #3794ff; }
   .panel-body .chart .bar-label, .panel-body .chart .bar-value { fill: #9d9d9d; font-size: 10px; }
   .panel-body ul.model-breakdown li { display: flex; justify-content: space-between; padding: 3px 0; }
+  .panel-body .summary { display: flex; gap: 32px; margin: 0 0 4px; }
+  .panel-body .summary .stat { display: flex; flex-direction: column; gap: 2px; }
+  .panel-body .summary .label { color: #9d9d9d; font-size: 0.85em; }
+  .panel-body .summary .value { color: #ffffff; font-size: 1.5em; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .panel-body .summary-note { color: #9d9d9d; font-size: 0.85em; margin: 6px 0 0; }
+  .panel-body .section-head { display: flex; align-items: center; justify-content: space-between; margin: 24px 0 8px; }
+  .panel-body .section-head h2 { margin: 0; }
+  .panel-body .range-toggle { display: inline-flex; border: 1px solid #5a5a5a; border-radius: 3px; overflow: hidden; }
+  .panel-body .range-btn { background: transparent; color: #cccccc; border: none; padding: 3px 12px; cursor: pointer; font-size: 0.85em; }
+  .panel-body .range-btn + .range-btn { border-left: 1px solid #5a5a5a; }
+  .panel-body .range-btn.active { background: #0e639c; color: #ffffff; }
+  .panel-body .range-btn:not(.active):hover { background: #2a2d2e; color: #ffffff; }
+  .card .note { margin: 8px 0 0; color: #9d9d9d; font-size: 12.5px; line-height: 1.5; font-style: italic; }
 </style>
 
 <div class="page">
-  <h1>Rule Ticks &mdash; 4-tier severity</h1>
+  <h1>Status bar, tooltip and panel &mdash; daily/monthly spend</h1>
   <p class="sub">
-    Live prototype, same fill logic (<code>&#9646;</code>/<code>&#9647;</code>, 10 segments) and
-    the same tier-to-icon mapping that would go into <code>claudeStatusBar.ts</code>. Drag the
-    slider &mdash; nothing here is wired to the extension yet.
+    Live prototype of what would go into <code>claudeStatusBar.ts</code> and <code>panel.ts</code>:
+    the fill bar and CALM/MED/WARN/CRIT tags are gone, spend today (and this month) is added, and
+    the panel's history gets a 7&nbsp;/&nbsp;30-day toggle. Nothing here is wired to the extension yet.
   </p>
 
   <div class="tabs">
@@ -233,7 +214,7 @@
   <div class="panel active" id="panel-bar">
     <div class="barwrap">
       <div class="vsbar" id="bar">
-        <span id="modelSegment"><span class="ic">&#xeacd;</span>claude-sonnet-5 &middot; </span><span class="ic">&#xeb31;</span>2.3M tok &middot; <span id="severitySegment"><span class="ic" id="icon">&#xeb08;</span><span id="tag">CALM </span></span><span id="fill">▮▮▮▯▯▯</span><span id="gap">&nbsp;&nbsp;</span><span id="pct">45</span>% ctx &middot; <span id="compactSegment"><span class="ic compact-ic">&#xea77;</span><span class="compact-n">2</span> &middot; </span><span class="ic">&#xeac9;</span>$1.506
+        <span id="barSession"><span id="modelSegment"><span class="ic">&#xeacd;</span>claude-sonnet-5 &middot; </span><span class="ic">&#xeb31;</span><span id="barTokens">2.3M</span> tok &middot; <span id="pct">45</span>% ctx &middot; <span id="compactSegment"><span class="ic compact-ic">&#xea77;</span><span class="compact-n">2</span> &middot; </span><span class="ic">&#xeac9;</span><span id="barCost">$1.50</span><span class="today-seg"> &middot; <span class="today-val">$9.08</span> today</span></span><span id="barNoSession" style="display:none"><span class="ic">&#xeb08;</span>no session</span>
       </div>
     </div>
   </div>
@@ -251,14 +232,17 @@
           <li><span class="ic">&#xea82;</span>Cache read: 7,161,518</li>
           <li><span class="ic">&#xebe2;</span>Context used (last turn): ~<span id="pct-card">45</span>%</li>
           <li id="compactLine"><span class="ic compact-ic">&#xea77;</span><span>Compacted <span class="compact-n">2</span>x this session (<span class="compact-split">1 manual /compact &middot; 1 auto</span>)</span></li>
-          <li><span class="ic">&#xeac9;</span>Estimated cost: $3.687</li>
+          <li><span class="ic">&#xeac9;</span>Estimated cost (this session): $3.68</li>
+          <li><span class="ic">&#xeab0;</span>Today (this workspace):&nbsp;<span class="today-val">$9.08</span></li>
+          <li><span class="ic">&#xeab0;</span>This month (this workspace):&nbsp;<span class="month-val">$48.20</span></li>
         </ul>
         <p class="path">Transcript: /Users/you/.claude/projects/-Users-you-my-project/1a2b3c4d-5e6f-4a1b-9c3d-7f8e9a0b1c2d.jsonl</p>
-        <p class="foot">Click for the full session panel (all sessions, 7-day history).</p>
+        <p class="note unpriced-note" id="unpricedCard" style="display:none">2 turns on unpriced models are not included in today / this month.</p>
+        <p class="foot">Click for the full session panel (all sessions, 7/30-day history).</p>
       </div>
       <div class="tooltip-bar">
         <div class="right">
-          <span id="modelSegment-mini"><span class="ic">&#xeacd;</span>claude-sonnet-5 &middot; </span><span class="ic">&#xeb31;</span>7.4M tok &middot; <span id="severitySegment-mini"><span class="ic" id="icon-mini">&#xeb08;</span><span id="tag-mini">CALM </span></span><span id="fill-mini">▮▮▮▯▯▯</span><span id="gap-mini">&nbsp;&nbsp;</span><span id="pct-mini">45</span>% ctx &middot; <span id="compactSegment-mini"><span class="ic compact-ic">&#xea77;</span><span class="compact-n">2</span> &middot; </span><span class="ic">&#xeac9;</span>$3.687
+          <span id="modelSegment-mini"><span class="ic">&#xeacd;</span>claude-sonnet-5 &middot; </span><span class="ic">&#xeb31;</span>7.4M tok &middot; <span id="pct-mini">45</span>% ctx &middot; <span id="compactSegment-mini"><span class="ic compact-ic">&#xea77;</span><span class="compact-n">2</span> &middot; </span><span class="ic">&#xeac9;</span>$3.68<span class="today-seg"> &middot; <span class="today-val">$9.08</span> today</span>
         </div>
       </div>
     </div>
@@ -271,21 +255,28 @@
           <h1>Usage Summary</h1>
           <button class="settings">&#9881; Extension Settings</button>
         </div>
-        <h2>Sessions (this workspace)</h2>
+        <div class="summary">
+          <div class="stat"><span class="label">Today</span><span class="value today-val">$9.08</span></div>
+          <div class="stat"><span class="label">This month</span><span class="value month-val">$48.20</span></div>
+        </div>
+        <p class="summary-note">This workspace only &middot; a session counts toward the day it started.</p>
+        <p class="summary-note unpriced-note" id="unpricedPanel" style="display:none">2 turns on unpriced models are not included.</p>
+
+        <h2 style="margin-top:24px">Sessions (this workspace)</h2>
         <ul class="sessions" id="sessionList">
           <li class="session primary">
             <span class="dot">&#9679;</span>
             <span class="name">storefront-82 &middot; last active 4:52 PM</span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">7.4M tok</span>
-            <span class="cost">$3.687</span>
+            <span class="cost">$3.68</span>
           </li>
           <li class="session">
             <span class="dot">&#9675;</span>
             <span class="name">storefront-a8 &middot; last active 4:38 PM</span>
             <span class="model">claude-opus-5</span>
             <span class="tokens">1.2M tok</span>
-            <span class="cost">$5.210</span>
+            <span class="cost">$5.21</span>
             <button class="switch">Make primary</button>
           </li>
           <li class="session">
@@ -293,7 +284,7 @@
             <span class="name">55667788 &middot; ended at 2:15 PM</span>
             <span class="model">claude-haiku-4.5</span>
             <span class="tokens">340k tok</span>
-            <span class="cost">$0.184</span>
+            <span class="cost">$0.18</span>
             <button class="switch">Make primary</button>
           </li>
           <li class="session">
@@ -301,7 +292,7 @@
             <span class="name">b3c4d5e6 &middot; ended yesterday at 11:47 AM</span>
             <span class="model">claude-opus-5</span>
             <span class="tokens">2.8M tok</span>
-            <span class="cost">$1.932</span>
+            <span class="cost">$1.93</span>
             <button class="switch">Make primary</button>
           </li>
           <li class="session">
@@ -309,7 +300,7 @@
             <span class="name">de305d54 &middot; ended on August 12, Wed</span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">615k tok</span>
-            <span class="cost">$0.402</span>
+            <span class="cost">$0.40</span>
             <button class="switch">Make primary</button>
           </li>
           <li class="session">
@@ -317,7 +308,7 @@
             <span class="name">9f1e2d3c &middot; ended on May 12, Tue</span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">1.1M tok</span>
-            <span class="cost">$0.615</span>
+            <span class="cost">$0.61</span>
             <button class="switch">Make primary</button>
           </li>
           <li class="session extra">
@@ -325,7 +316,7 @@
             <span class="name">7a2b9c1d &middot; ended on April 30, Thu</span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">890k tok</span>
-            <span class="cost">$0.541</span>
+            <span class="cost">$0.54</span>
             <button class="switch">Make primary</button>
           </li>
           <li class="session extra">
@@ -333,7 +324,7 @@
             <span class="name">1c3d5e7f &middot; ended on April 22, Wed</span>
             <span class="model">claude-opus-5</span>
             <span class="tokens">3.4M tok</span>
-            <span class="cost">$2.318</span>
+            <span class="cost">$2.31</span>
             <button class="switch">Make primary</button>
           </li>
           <li class="session extra">
@@ -341,7 +332,7 @@
             <span class="name">4e6f8a0b &middot; ended on April 15, Wed</span>
             <span class="model">claude-haiku-4.5</span>
             <span class="tokens">210k tok</span>
-            <span class="cost">$0.098</span>
+            <span class="cost">$0.09</span>
             <button class="switch">Make primary</button>
           </li>
           <li class="session extra">
@@ -349,7 +340,7 @@
             <span class="name">2d4b6c8e &middot; ended on March 30, Mon</span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">1.5M tok</span>
-            <span class="cost">$0.877</span>
+            <span class="cost">$0.87</span>
             <button class="switch">Make primary</button>
           </li>
           <li class="session extra">
@@ -357,7 +348,7 @@
             <span class="name">8f0a2c4e &middot; ended on March 18, Wed</span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">460k tok</span>
-            <span class="cost">$0.256</span>
+            <span class="cost">$0.25</span>
             <button class="switch">Make primary</button>
           </li>
           <li class="session extra">
@@ -365,7 +356,7 @@
             <span class="name">6b8d0f2a &middot; ended on February 27, Fri</span>
             <span class="model">claude-opus-5</span>
             <span class="tokens">2.1M tok</span>
-            <span class="cost">$1.404</span>
+            <span class="cost">$1.40</span>
             <button class="switch">Make primary</button>
           </li>
           <li class="session extra">
@@ -373,7 +364,7 @@
             <span class="name">3a5c7e9b &middot; ended on February 10, Tue</span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">725k tok</span>
-            <span class="cost">$0.389</span>
+            <span class="cost">$0.38</span>
             <button class="switch">Make primary</button>
           </li>
           <li class="session extra">
@@ -381,54 +372,46 @@
             <span class="name">0e2f4a6c &middot; ended on January 22, Thu</span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">980k tok</span>
-            <span class="cost">$0.612</span>
+            <span class="cost">$0.61</span>
             <button class="switch">Make primary</button>
           </li>
         </ul>
         <button class="show-more" id="showMoreBtn">Show 8 more sessions</button>
         <p class="compaction" id="compactPanel">Compacted 2x this session (1 manual, 1 auto) &middot; last 8/14/2026, 3:42:10 PM</p>
 
-        <h2>Last 7 days</h2>
-        <svg width="336" height="140" class="chart">
-          <rect x="0" y="92" width="36" height="24" class="bar" /><text x="18" y="130" class="bar-label" text-anchor="middle">08-08</text><text x="18" y="88" class="bar-value" text-anchor="middle">$2.14</text>
-          <rect x="48" y="108" width="36" height="8" class="bar" /><text x="66" y="130" class="bar-label" text-anchor="middle">08-09</text><text x="66" y="104" class="bar-value" text-anchor="middle">$0.76</text>
-          <rect x="96" y="56" width="36" height="60" class="bar" /><text x="114" y="130" class="bar-label" text-anchor="middle">08-10</text><text x="114" y="52" class="bar-value" text-anchor="middle">$5.42</text>
-          <rect x="144" y="105" width="36" height="11" class="bar" /><text x="162" y="130" class="bar-label" text-anchor="middle">08-11</text><text x="162" y="101" class="bar-value" text-anchor="middle">$1.03</text>
-          <rect x="192" y="40" width="36" height="76" class="bar" /><text x="210" y="130" class="bar-label" text-anchor="middle">08-12</text><text x="210" y="36" class="bar-value" text-anchor="middle">$6.88</text>
-          <rect x="240" y="80" width="36" height="36" class="bar" /><text x="258" y="130" class="bar-label" text-anchor="middle">08-13</text><text x="258" y="76" class="bar-value" text-anchor="middle">$3.25</text>
-          <rect x="288" y="16" width="36" height="100" class="bar" /><text x="306" y="130" class="bar-label" text-anchor="middle">08-14</text><text x="306" y="12" class="bar-value" text-anchor="middle">$9.08</text>
-        </svg>
+        <div class="section-head"><h2>Last <span id="rangeLabel">7</span> days</h2>
+          <div class="range-toggle" role="group" aria-label="History range">
+            <button class="range-btn active" data-range="7">7 days</button>
+            <button class="range-btn" data-range="30">30 days</button>
+          </div>
+        </div>
+        <div id="chartHost"></div>
 
-        <h2>Spend by model (7 days)</h2>
-        <ul class="model-breakdown">
-          <li><span class="model">claude-sonnet-5</span><span class="cost">$18.200</span></li>
-          <li><span class="model">claude-opus-5</span><span class="cost">$8.940</span></li>
-          <li><span class="model">claude-haiku-4.5</span><span class="cost">$1.420</span></li>
-        </ul>
+        <h2 style="margin-top:24px">Spend by model (<span id="rangeLabel2">7</span> days)</h2>
+        <ul class="model-breakdown" id="modelList"></ul>
       </div>
     </div>
   </div>
 
-  <div class="severity-controls active" id="severityControls">
+  <div class="bar-controls active" id="barControls">
     <div class="controls">
       <label>context used <b id="pctLabel">45%</b></label>
       <input type="range" id="slider" min="0" max="100" value="45" step="1" />
-      <div class="ticks">
-        <span class="mark" style="left:50%"></span><span style="left:50%">50</span>
-        <span class="mark" style="left:70%"></span><span style="left:70%">70</span>
-        <span class="mark" style="left:90%"></span><span style="left:90%">90</span>
-      </div>
       <label class="toggle-row">
         <input type="checkbox" id="showModel" />
         Show model <span class="toggle-hint">(<code>claudeSimpleStatsBar.showModel</code> setting, off by default &mdash; checked adds the model name and its icon to the status bar)</span>
       </label>
       <label class="toggle-row">
-        <input type="checkbox" id="showSeverityTag" />
-        Show severity tag <span class="toggle-hint">(<code>claudeSimpleStatsBar.showSeverityTag</code> setting, off by default &mdash; checked adds the CALM/MED/WARN/CRIT tag and its icon next to the percentage)</span>
+        <input type="checkbox" id="showTodayCost" checked />
+        Show today's spend <span class="toggle-hint">(<code>claudeSimpleStatsBar.showTodayCost</code> setting, <b>new</b>, on by default &mdash; adds <code>$X today</code> after the session cost; today's spend covers this workspace only, so each project shows its own number)</span>
       </label>
       <label class="toggle-row">
-        <input type="checkbox" id="showBar" />
-        Show context bar <span class="toggle-hint">(<code>claudeSimpleStatsBar.showContextBar</code> setting, off by default &mdash; checked adds the 6-segment fill bar next to the icon, tag, and percentage)</span>
+        <input type="checkbox" id="noSession" />
+        No session in this workspace <span class="toggle-hint">(status bar becomes just <code>no session</code>; there is nothing to total without a transcript)</span>
+      </label>
+      <label class="toggle-row">
+        <input type="checkbox" id="unpriced" />
+        Some turns used an unpriced model <span class="toggle-hint">(adds a one-line &ldquo;not included&rdquo; note to the tooltip and panel; those turns count as $0)</span>
       </label>
 
       <div class="compact-controls">
@@ -441,122 +424,48 @@
       </label>
     </div>
 
-    <div class="tiers">
-      <div class="tier calm" id="tier-calm">
-        <div class="name"><span class="ic" style="font-size:13px;">&#xeb08;</span>calm</div>
-        <div class="range">&lt; 50%</div>
-      </div>
-      <div class="tier elevated" id="tier-elevated">
-        <div class="name"><span class="ic" style="font-size:13px;">&#xebe2;</span>medium</div>
-        <div class="range">50&ndash;69%</div>
-      </div>
-      <div class="tier warning" id="tier-warning">
-        <div class="name"><span class="ic" style="font-size:13px;">&#xea6c;</span>warning</div>
-        <div class="range">70&ndash;89%</div>
-      </div>
-      <div class="tier critical" id="tier-critical">
-        <div class="name"><span class="ic" style="font-size:13px;">&#xeaf2;</span>critical</div>
-        <div class="range">&ge; 90%</div>
-      </div>
-    </div>
-
-    <footer>&ldquo;medium&rdquo; and the <code>$(graph-line)</code> icon are placeholders for the new tier &mdash; rename or swap the icon if something else reads better. The <code>CALM</code>/<code>MED</code>/<code>WARN</code>/<code>CRIT</code> tag is new too &mdash; drop it if the icon + bar already read clearly enough on their own. Set a level here, then switch to the <b>Tooltip</b> tab to see it reflected in the status bar row underneath the hover card &mdash; the ctx gauge is status-bar-only, so the card itself doesn't repeat it. The <b>Session panel</b> tab has no ctx gauge at all &mdash; that indicator is only per-turn, so it doesn't map cleanly onto a list of sessions. Uncheck &ldquo;Show model&rdquo; and &ldquo;Show severity tag&rdquo; above to preview the minimal look &mdash; both toggles only affect the status bar (and its mirrored row in the Tooltip tab); the tooltip card's own &ldquo;Model:&rdquo; line and the Session panel are unaffected either way. The compaction slider drives the new <code>$(sync)</code> section between ctx and cost, the tooltip&rsquo;s &ldquo;Compacted&rdquo; line, and the Session panel note. Drag it to 0 to see the section hide. The bar shows the total; the manual/auto split appears only in the tooltip and panel.</footer>
+    <footer>
+      <b>Removed:</b> the 6-segment fill bar, the CALM/MED/WARN/CRIT tag and the tier icons (and their <code>showContextBar</code> / <code>showSeverityTag</code> settings). Context is now always a plain <code>NN% ctx</code>. <b>Money</b> is shown in whole cents, truncated rather than rounded ($3.687 &rarr; $3.68), everywhere.
+      <b>Added:</b> <code>$X today</code> in the status bar; <i>today</i> and <i>this month</i> (calendar month-to-date) lines in the tooltip; a Today / This month summary and a 7 / 30-day toggle in the panel (the toggle is live in the <b>Session panel</b> tab &mdash; the choice is remembered, default 7 days, and &ldquo;Spend by model&rdquo; follows it). The 30-day chart drops the per-bar value labels, which don't fit, and labels every 5th day. All spend figures are for this workspace only (subagent runs count toward the session that spawned them) and use the session-start-day rule; the session cost and token counts stay per-session. The compaction slider drives the <code>$(sync)</code> section, the tooltip&rsquo;s &ldquo;Compacted&rdquo; line and the panel note, as before.
+    </footer>
   </div>
 </div>
 
 <script>
-  const ICONS = { calm: '', elevated: '', warning: '', critical: '' };
-  const TAGS = { calm: 'CALM', elevated: 'MED', warning: 'WARN', critical: 'CRIT' };
-
-  function tierFor(pct) {
-    if (pct >= 90) return 'critical';
-    if (pct >= 70) return 'warning';
-    if (pct >= 50) return 'elevated';
-    return 'calm';
-  }
-
-  function formatBar(pct, width = 6) {
-    const clamped = Math.max(0, Math.min(100, pct));
-    const filled = Math.round((clamped / 100) * width);
-    return '▮'.repeat(filled) + '▯'.repeat(width - filled);
-  }
-
   const slider = document.getElementById('slider');
-  const showBar = document.getElementById('showBar');
-  const fillEl = document.getElementById('fill');
-  const gapEl = document.getElementById('gap');
   const pctEl = document.getElementById('pct');
-  const pctLabel = document.getElementById('pctLabel');
-  const iconEl = document.getElementById('icon');
-  const tagEl = document.getElementById('tag');
-  const tierEls = {
-    calm: document.getElementById('tier-calm'),
-    elevated: document.getElementById('tier-elevated'),
-    warning: document.getElementById('tier-warning'),
-    critical: document.getElementById('tier-critical'),
-  };
-
-  function applyBarVisibility(fillSpan, gapSpan) {
-    fillSpan.style.display = showBar.checked ? '' : 'none';
-    gapSpan.innerHTML = showBar.checked ? '&nbsp;&nbsp;' : '&nbsp;';
-  }
-
-  function render() {
-    const pct = Number(slider.value);
-    const tier = tierFor(pct);
-    fillEl.textContent = formatBar(pct);
-    applyBarVisibility(fillEl, gapEl);
-    pctEl.textContent = String(pct);
-    pctLabel.textContent = pct + '%';
-    iconEl.textContent = ICONS[tier];
-    tagEl.textContent = TAGS[tier] + ' ';
-    for (const key in tierEls) {
-      tierEls[key].classList.toggle('active', key === tier);
-    }
-  }
-
-  slider.addEventListener('input', render);
-  showBar.addEventListener('change', () => { render(); renderTooltip(); });
-  render();
-
-  const iconMini = document.getElementById('icon-mini');
-  const tagMini = document.getElementById('tag-mini');
-  const fillMini = document.getElementById('fill-mini');
-  const gapMini = document.getElementById('gap-mini');
   const pctMini = document.getElementById('pct-mini');
+  const pctLabel = document.getElementById('pctLabel');
   const pctCard = document.getElementById('pct-card');
 
-  function renderTooltip() {
-    const pct = Number(slider.value);
-    const tier = tierFor(pct);
-    iconMini.textContent = ICONS[tier];
-    tagMini.textContent = TAGS[tier] + ' ';
-    fillMini.textContent = formatBar(pct);
-    applyBarVisibility(fillMini, gapMini);
-    pctMini.textContent = String(pct);
-    pctCard.textContent = String(pct);
+  function renderCtx() {
+    const pct = String(Number(slider.value));
+    pctEl.textContent = pct;
+    pctMini.textContent = pct;
+    pctCard.textContent = pct;
+    pctLabel.textContent = pct + '%';
   }
-
-  slider.addEventListener('input', renderTooltip);
-  renderTooltip();
+  slider.addEventListener('input', renderCtx);
+  renderCtx();
 
   const showModel = document.getElementById('showModel');
-  const showSeverityTag = document.getElementById('showSeverityTag');
-  const modelSegment = document.getElementById('modelSegment');
-  const modelSegmentMini = document.getElementById('modelSegment-mini');
-  const severitySegment = document.getElementById('severitySegment');
-  const severitySegmentMini = document.getElementById('severitySegment-mini');
+  const showTodayCost = document.getElementById('showTodayCost');
+  const noSession = document.getElementById('noSession');
+  const unpriced = document.getElementById('unpriced');
 
-  function applyToggleVisibility() {
-    modelSegment.style.display = showModel.checked ? '' : 'none';
-    modelSegmentMini.style.display = showModel.checked ? '' : 'none';
-    severitySegment.style.display = showSeverityTag.checked ? '' : 'none';
-    severitySegmentMini.style.display = showSeverityTag.checked ? '' : 'none';
+  function applyToggles() {
+    for (const id of ['modelSegment', 'modelSegment-mini']) {
+      document.getElementById(id).style.display = showModel.checked ? '' : 'none';
+    }
+    document.querySelectorAll('.today-seg').forEach((el) => { el.style.display = showTodayCost.checked ? '' : 'none'; });
+    document.getElementById('barSession').style.display = noSession.checked ? 'none' : '';
+    document.getElementById('barNoSession').style.display = noSession.checked ? '' : 'none';
+    for (const id of ['unpricedCard', 'unpricedPanel']) {
+      document.getElementById(id).style.display = unpriced.checked ? '' : 'none';
+    }
   }
-
-  showModel.addEventListener('change', applyToggleVisibility);
-  showSeverityTag.addEventListener('change', applyToggleVisibility);
-  applyToggleVisibility();
+  [showModel, showTodayCost, noSession, unpriced].forEach((el) => el.addEventListener('change', applyToggles));
+  applyToggles();
 
   const compactSlider = document.getElementById('compactSlider');
   const compactLabel = document.getElementById('compactLabel');
@@ -590,6 +499,56 @@
   showCompactionCount.addEventListener('change', renderCompaction);
   renderCompaction();
 
+  // ---- Spend data: 30 daily totals ending today (2026-12-21), session-start-day rule, this workspace.
+  const TODAY = new Date(2026, 11, 21);
+  const DAILY = [0, 1.2, 3.4, 2.8, 0.4, 0, 1.9, 4.2, 3.1, 2.2, 0.9, 0, 0.5, 3.8, 5.1, 2.7, 1.6, 0.3, 0, 2.4, 4.4, 3.6, 1.1,
+                 2.14, 0.76, 5.42, 1.03, 6.88, 3.25, 9.08];
+  const MODELS = [['claude-opus-5-5', 0.62], ['claude-sonnet-5-5', 0.31], ['claude-haiku-5-5', 0.07]];
+  const dates = DAILY.map((_, i) => { const d = new Date(TODAY); d.setDate(d.getDate() - (DAILY.length - 1 - i)); return d; });
+  const pad = (n) => String(n).padStart(2, '0');
+  const money = (v) => '$' + (Math.floor(v * 100 + 1e-9) / 100).toFixed(2);  // truncated to cents, never rounded up
+
+  const todayTotal = DAILY[DAILY.length - 1];
+  const monthTotal = DAILY.reduce((sum, v, i) => sum + (dates[i].getMonth() === TODAY.getMonth() ? v : 0), 0);
+  document.querySelectorAll('.today-val').forEach((el) => { el.textContent = money(todayTotal); });
+  document.querySelectorAll('.month-val').forEach((el) => { el.textContent = money(monthTotal); });
+
+  function renderChart(range) {
+    const values = DAILY.slice(-range);
+    const days = dates.slice(-range);
+    const max = Math.max(0.01, ...values);
+    const barWidth = range === 7 ? 36 : 14;
+    const gap = range === 7 ? 12 : 5;
+    const chartHeight = 100, labelPadding = 16;
+    const bars = values.map((v, i) => {
+      const h = Math.max(1, Math.round((v / max) * chartHeight));
+      const x = i * (barWidth + gap);
+      const y = labelPadding + (chartHeight - h);
+      const cx = x + barWidth / 2;
+      const label = `${pad(days[i].getMonth() + 1)}-${pad(days[i].getDate())}`;
+      const showLabel = range === 7 || (values.length - 1 - i) % 5 === 0;
+      const showValue = range === 7;
+      return `<rect x="${x}" y="${y}" width="${barWidth}" height="${h}" class="bar" />` +
+        (showLabel ? `<text x="${cx}" y="${labelPadding + chartHeight + 14}" class="bar-label" text-anchor="middle">${label}</text>` : '') +
+        (showValue ? `<text x="${cx}" y="${y - 4}" class="bar-value" text-anchor="middle">${money(v)}</text>` : '');
+    }).join('');
+    const width = values.length * (barWidth + gap);
+    document.getElementById('chartHost').innerHTML =
+      `<svg width="${width}" height="${labelPadding + chartHeight + 24}" class="chart">${bars}</svg>`;
+    const total = values.reduce((a, b) => a + b, 0);
+    document.getElementById('modelList').innerHTML = MODELS
+      .map(([m, share]) => `<li><span class="model">${m}</span><span class="cost">${money(total * share)}</span></li>`).join('');
+    document.getElementById('rangeLabel').textContent = String(range);
+    document.getElementById('rangeLabel2').textContent = String(range);
+  }
+
+  const rangeBtns = document.querySelectorAll('.range-btn');
+  rangeBtns.forEach((btn) => btn.addEventListener('click', () => {
+    rangeBtns.forEach((b) => b.classList.toggle('active', b === btn));
+    renderChart(Number(btn.dataset.range));
+  }));
+  renderChart(7);
+
   const sessionList = document.getElementById('sessionList');
   const showMoreBtn = document.getElementById('showMoreBtn');
   const extraCount = sessionList.querySelectorAll('li.session.extra').length;
@@ -610,14 +569,14 @@
     tooltip: document.getElementById('panel-tooltip'),
     panel: document.getElementById('panel-panel'),
   };
-  const severityControls = document.getElementById('severityControls');
+  const barControls = document.getElementById('barControls');
   tabBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       tabBtns.forEach((b) => b.classList.toggle('active', b === btn));
       Object.keys(panels).forEach((key) => {
         panels[key].classList.toggle('active', key === btn.dataset.tab);
       });
-      severityControls.classList.toggle('active', btn.dataset.tab === 'bar');
+      barControls.classList.toggle('active', btn.dataset.tab === 'bar');
     });
   });
 </script>

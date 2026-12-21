@@ -50,25 +50,20 @@
           "default": 0,
           "description": "Override the model's context window in tokens. 0 auto-detects from the model."
         },
-        "claudeSimpleStatsBar.showContextBar": {
-          "type": "boolean",
-          "default": false,
-          "description": "Show the 6-segment fill bar next to the context-usage tag."
-        },
         "claudeSimpleStatsBar.showModel": {
           "type": "boolean",
           "default": false,
           "description": "Show the model name in the status bar."
         },
-        "claudeSimpleStatsBar.showSeverityTag": {
-          "type": "boolean",
-          "default": false,
-          "description": "Show the CALM/MED/WARN/CRIT severity tag next to the context-usage percentage."
-        },
         "claudeSimpleStatsBar.showCompactionCount": {
           "type": "boolean",
           "default": true,
           "description": "Show how many times the session has compacted (manual /compact and auto-compact) as its own section between the context percentage and the cost. Hidden until the session compacts at least once."
+        },
+        "claudeSimpleStatsBar.showTodayCost": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show today's spend for this workspace after the session cost in the status bar (a session counts toward the day it started). The tooltip and panel always show today and this month."
         },
         "claudeSimpleStatsBar.pricing": {
           "type": "object",

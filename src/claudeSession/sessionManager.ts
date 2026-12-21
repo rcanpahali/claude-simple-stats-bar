@@ -24,11 +24,15 @@ export class SessionManager {
     this.manualPrimary = workspaceState?.get<string>(MANUAL_PRIMARY_KEY);
   }
 
-  listSessions(): TranscriptFileInfo[] {
+  /** Claude Code project directories for every folder of this workspace. */
+  projectDirs(): string[] {
     // With no folder open, Claude Code's VS Code extension runs with the home directory as cwd.
     const folderPaths = vscode.workspace.workspaceFolders?.map((f) => f.uri.fsPath) ?? [os.homedir()];
-    const dirs = findAllProjectTranscriptDirs(folderPaths);
-    return findAllTranscripts(dirs);
+    return findAllProjectTranscriptDirs(folderPaths);
+  }
+
+  listSessions(): TranscriptFileInfo[] {
+    return findAllTranscripts(this.projectDirs());
   }
 
   resolvePrimary(): string | undefined {

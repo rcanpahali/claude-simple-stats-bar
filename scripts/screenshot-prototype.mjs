@@ -1,9 +1,10 @@
 // Renders prototypes/rule-ticks.html headlessly and screenshots one tab's
 // stage element, for docs/images/*.png. See CLAUDE.md's prototype-first workflow.
 //
-// Usage: node scripts/screenshot-prototype.mjs <bar|tooltip|panel> <output-path> [--uncheck id1,id2] [--check id1,id2]
+// Usage: node scripts/screenshot-prototype.mjs <bar|tooltip|panel> <output-path> [--uncheck id1,id2] [--check id1,id2] [--set "<css selector>=value" ...]
 // --uncheck/--check toggle the given prototype checkbox ids (e.g. showModel,showSeverityTag)
-// before capturing, for screenshots of a non-default toggle state.
+// before capturing, for screenshots of a non-default toggle state. --set (repeatable) overwrites the text of
+// every element matching the selector (or the value of a range input, e.g. #slider=62), for varying the sample numbers.
 import { chromium } from "playwright";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -34,6 +35,11 @@ if (checkFlagIndex !== -1 && rest[checkFlagIndex + 1]) {
   checkIds = rest[checkFlagIndex + 1].split(",");
 }
 
+const sets = [];
+rest.forEach((arg, i) => {
+  if (arg === "--set" && rest[i + 1]) sets.push(rest[i + 1]);
+});
+
 const repoRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const protoPath = path.join(repoRoot, "prototypes", "rule-ticks.html");
 
@@ -48,6 +54,24 @@ for (const id of uncheckIds) {
 }
 for (const id of checkIds) {
   await page.check(`#${id}`);
+}
+for (const spec of sets) {
+  const eq = spec.lastIndexOf("=");
+  const selector = spec.slice(0, eq);
+  const value = spec.slice(eq + 1);
+  await page.evaluate(
+    ([sel, val]) => {
+      document.querySelectorAll(sel).forEach((el) => {
+        if (el instanceof HTMLInputElement) {
+          el.value = val;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        } else {
+          el.textContent = val;
+        }
+      });
+    },
+    [selector, value]
+  );
 }
 await page.click(`[data-tab="${tab}"]`);
 await page.waitForTimeout(150);

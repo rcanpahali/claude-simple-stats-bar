@@ -1,6 +1,9 @@
 import * as vscode from "vscode";
 import { UsageTotals } from "./transcriptParser";
-import { HistoryStore } from "./history";
+import { formatUsd } from "./pricing";
+import { lastNDates, modelTotals, monthToDateDates, SpendSummary, sumDays, unpricedTurnCount } from "./history";
+
+export type HistoryRange = 7 | 30;
 
 export interface PanelSessionInfo {
   file: string;
@@ -14,7 +17,9 @@ export interface PanelSessionInfo {
 /** How many sessions show by default before the rest collapse behind "Show more". */
 const VISIBLE_SESSION_LIMIT = 6;
 
-/** Floating webview panel opened from the status bar: session breakdown, compaction status, 7-day spend chart. */
+const RANGE_STATE_KEY = "claudeSimpleStatsBar.historyRange";
+
+/** Floating webview panel opened from the status bar: spend today/this month, session breakdown, compaction status, 7/30-day spend chart. */
 export class ClaudeSessionPanel implements vscode.Disposable {
   private panel?: vscode.WebviewPanel;
   /**
@@ -23,8 +28,15 @@ export class ClaudeSessionPanel implements vscode.Disposable {
    * here instead of relying on the webview's own DOM/JS state surviving re-renders.
    */
   private sessionListExpanded = false;
+  private range: HistoryRange;
 
-  constructor(private readonly onSwitchPrimary: (file: string) => void) {}
+  constructor(
+    private readonly onSwitchPrimary: (file: string) => void,
+    private readonly onRangeChange: () => void,
+    private readonly rangeStore?: vscode.Memento
+  ) {
+    this.range = rangeStore?.get<number>(RANGE_STATE_KEY) === 30 ? 30 : 7;
+  }
 
   get isVisible(): boolean {
     return !!this.panel;
@@ -52,13 +64,17 @@ export class ClaudeSessionPanel implements vscode.Disposable {
         vscode.commands.executeCommand("workbench.action.openSettings", "@ext:rcanpahali.claude-simple-stats-bar");
       } else if (message?.type === "toggleSessionList" && typeof message.expanded === "boolean") {
         this.sessionListExpanded = message.expanded;
+      } else if (message?.type === "setRange" && (message.days === 7 || message.days === 30)) {
+        this.range = message.days;
+        void this.rangeStore?.update(RANGE_STATE_KEY, message.days);
+        this.onRangeChange();
       }
     });
   }
 
-  update(sessions: PanelSessionInfo[], history: HistoryStore): void {
+  update(sessions: PanelSessionInfo[], spend: SpendSummary): void {
     if (!this.panel) return;
-    this.panel.webview.html = renderHtml(sessions, history, this.sessionListExpanded);
+    this.panel.webview.html = renderHtml(sessions, spend, this.sessionListExpanded, this.range);
   }
 
   dispose(): void {
@@ -79,7 +95,7 @@ function formatTokenCount(n: number): string {
 function renderSessionRow(s: PanelSessionInfo, extra: boolean): string {
   const total =
     s.usage.inputTokens + s.usage.outputTokens + s.usage.cacheCreationTokens + s.usage.cacheReadTokens;
-  const costLabel = s.cost === undefined ? "n/a" : `$${s.cost.toFixed(3)}`;
+  const costLabel = s.cost === undefined ? "n/a" : formatUsd(s.cost);
 
   return `
     <li class="session${s.isPrimary ? " primary" : ""}${extra ? " extra" : ""}">
@@ -105,30 +121,13 @@ function renderCompaction(primary: PanelSessionInfo | undefined): string {
   return `<p class="compaction">Compacted ${count}x this session (${manual} manual, ${auto} auto) &middot; last ${esc(when)}</p>`;
 }
 
-function lastNDates(n: number): string[] {
-  const dates: string[] = [];
-  const now = new Date();
-  for (let i = n - 1; i >= 0; i--) {
-    const d = new Date(now);
-    d.setDate(d.getDate() - i);
-    const y = d.getFullYear();
-    const m = `${d.getMonth() + 1}`.padStart(2, "0");
-    const day = `${d.getDate()}`.padStart(2, "0");
-    dates.push(`${y}-${m}-${day}`);
-  }
-  return dates;
-}
-
-function renderChart(history: HistoryStore): string {
-  const days = lastNDates(7);
-  const dayTotals = days.map((day) => {
-    const perModel = history.daily[day] ?? {};
-    return Object.values(perModel).reduce((sum, b) => sum + b.cost, 0);
-  });
+function renderChart(spend: SpendSummary, range: HistoryRange): string {
+  const days = lastNDates(range);
+  const dayTotals = days.map((day) => sumDays(spend, [day]));
 
   const maxTotal = Math.max(0.01, ...dayTotals);
-  const barWidth = 36;
-  const gap = 12;
+  const barWidth = range === 7 ? 36 : 14;
+  const gap = range === 7 ? 12 : 5;
   const chartHeight = 100;
   const labelPadding = 16; // headroom so the tallest bar's value label never clips off the top
 
@@ -138,11 +137,18 @@ function renderChart(history: HistoryStore): string {
       const h = Math.max(1, Math.round((total / maxTotal) * chartHeight));
       const x = i * (barWidth + gap);
       const barTopY = labelPadding + (chartHeight - h);
-      const label = day.slice(5);
+      const cx = x + barWidth / 2;
+      // 7 days: label and value on every bar. 30 days: bars are too narrow for values, label every 5th day.
+      const showLabel = range === 7 || (days.length - 1 - i) % 5 === 0;
+      const label = showLabel
+        ? `<text x="${cx}" y="${labelPadding + chartHeight + 14}" class="bar-label" text-anchor="middle">${day.slice(5)}</text>`
+        : "";
+      const value =
+        range === 7
+          ? `<text x="${cx}" y="${barTopY - 4}" class="bar-value" text-anchor="middle">${formatUsd(total)}</text>`
+          : "";
       return `
-        <rect x="${x}" y="${barTopY}" width="${barWidth}" height="${h}" class="bar" />
-        <text x="${x + barWidth / 2}" y="${labelPadding + chartHeight + 14}" class="bar-label" text-anchor="middle">${label}</text>
-        <text x="${x + barWidth / 2}" y="${barTopY - 4}" class="bar-value" text-anchor="middle">$${total.toFixed(2)}</text>`;
+        <rect x="${x}" y="${barTopY}" width="${barWidth}" height="${h}" class="bar" />${label}${value}`;
     })
     .join("");
 
@@ -150,25 +156,37 @@ function renderChart(history: HistoryStore): string {
   return `<svg width="${svgWidth}" height="${labelPadding + chartHeight + 24}" class="chart">${bars}</svg>`;
 }
 
-function renderModelBreakdown(history: HistoryStore): string {
-  const totals: Record<string, number> = {};
-  for (const day of Object.keys(history.daily)) {
-    for (const [model, bucket] of Object.entries(history.daily[day])) {
-      totals[model] = (totals[model] ?? 0) + bucket.cost;
-    }
-  }
-  const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
-  if (entries.length === 0) return "<p>No spend recorded yet for this workspace.</p>";
+function renderModelBreakdown(spend: SpendSummary, range: HistoryRange): string {
+  const entries = modelTotals(spend, lastNDates(range));
+  if (entries.length === 0) return "<p>No spend recorded yet.</p>";
 
   return `<ul class="model-breakdown">${entries
     .map(
       ([model, cost]) =>
-        `<li><span class="model">${esc(model)}</span><span class="cost">$${cost.toFixed(3)}</span></li>`
+        `<li><span class="model">${esc(model)}</span><span class="cost">${formatUsd(cost)}</span></li>`
     )
     .join("")}</ul>`;
 }
 
-function renderHtml(sessions: PanelSessionInfo[], history: HistoryStore, sessionListExpanded: boolean): string {
+function renderSummary(spend: SpendSummary): string {
+  const now = new Date();
+  const today = sumDays(spend, lastNDates(1, now));
+  const month = sumDays(spend, monthToDateDates(now));
+  const unpriced = unpricedTurnCount(spend, now);
+  const unpricedNote =
+    unpriced > 0
+      ? `<p class="summary-note">${unpriced} turn${unpriced === 1 ? "" : "s"} on unpriced models ${unpriced === 1 ? "is" : "are"} not included.</p>`
+      : "";
+  return `
+  <div class="summary">
+    <div class="stat"><span class="label">Today</span><span class="value">${formatUsd(today)}</span></div>
+    <div class="stat"><span class="label">This month</span><span class="value">${formatUsd(month)}</span></div>
+  </div>
+  <p class="summary-note">This workspace only &middot; a session counts toward the day it started.</p>
+  ${unpricedNote}`;
+}
+
+function renderHtml(sessions: PanelSessionInfo[], spend: SpendSummary, sessionListExpanded: boolean, range: HistoryRange): string {
   const primary = sessions.find((s) => s.isPrimary);
   const rows = sessions
     .map((s, i) => renderSessionRow(s, i >= VISIBLE_SESSION_LIMIT))
@@ -209,6 +227,18 @@ function renderHtml(sessions: PanelSessionInfo[], history: HistoryStore, session
   .chart .bar { fill: var(--vscode-charts-blue, #3794ff); }
   .chart .bar-label, .chart .bar-value { fill: var(--vscode-descriptionForeground); font-size: 10px; }
   ul.model-breakdown li { display: flex; justify-content: space-between; padding: 3px 0; }
+  .summary { display: flex; gap: 32px; }
+  .summary .stat { display: flex; flex-direction: column; gap: 2px; }
+  .summary .label { color: var(--vscode-descriptionForeground); font-size: 0.85em; }
+  .summary .value { font-size: 1.5em; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .summary-note { color: var(--vscode-descriptionForeground); font-size: 0.85em; margin: 6px 0 0; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin: 24px 0 8px; }
+  .section-head h2 { margin: 0; }
+  .range-toggle { display: inline-flex; border: 1px solid var(--vscode-button-border, #5a5a5a); border-radius: 3px; overflow: hidden; }
+  .range-toggle button { background: transparent; color: var(--vscode-foreground); border: none; padding: 3px 12px; cursor: pointer; font-size: 0.85em; }
+  .range-toggle button + button { border-left: 1px solid var(--vscode-button-border, #5a5a5a); }
+  .range-toggle button.active { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+  .range-toggle button:not(.active):hover { background: var(--vscode-toolbar-hoverBackground, #2a2d2e); }
 </style>
 </head>
 <body>
@@ -216,22 +246,35 @@ function renderHtml(sessions: PanelSessionInfo[], history: HistoryStore, session
     <h1>Usage Summary</h1>
     <button class="settings" id="openSettings">&#9881; Extension Settings</button>
   </div>
+  ${renderSummary(spend)}
+
   <h2>Sessions (this workspace)</h2>
   <ul class="sessions${sessionListExpanded ? " expanded" : ""}" id="sessionList">${rows || "<li>No Claude Code session transcripts found for this workspace.</li>"}</ul>
   ${showMoreButton}
   ${renderCompaction(primary)}
 
-  <h2>Last 7 days</h2>
-  ${renderChart(history)}
+  <div class="section-head">
+    <h2>Last ${range} days</h2>
+    <div class="range-toggle" role="group" aria-label="History range">
+      <button data-range="7"${range === 7 ? ' class="active"' : ""}>7 days</button>
+      <button data-range="30"${range === 30 ? ' class="active"' : ""}>30 days</button>
+    </div>
+  </div>
+  ${renderChart(spend, range)}
 
-  <h2>Spend by model (7 days)</h2>
-  ${renderModelBreakdown(history)}
+  <h2>Spend by model (${range} days)</h2>
+  ${renderModelBreakdown(spend, range)}
 
   <script>
     const vscode = acquireVsCodeApi();
     document.querySelectorAll("button.switch").forEach((btn) => {
       btn.addEventListener("click", () => {
         vscode.postMessage({ type: "switchPrimary", file: btn.getAttribute("data-file") });
+      });
+    });
+    document.querySelectorAll(".range-toggle button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        vscode.postMessage({ type: "setRange", days: Number(btn.getAttribute("data-range")) });
       });
     });
     document.getElementById("openSettings").addEventListener("click", () => {
