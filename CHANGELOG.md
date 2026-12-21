@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0
+
+### Minor Changes
+
+- 7241fb0: Show today's spend for the workspace after the session cost in the status bar (`$X today`), hideable with the new `claudeSimpleStatsBar.showTodayCost` setting (default `true`); the tooltip and session panel now show today and this month (calendar month-to-date) for the workspace, and a session's whole cost counts toward the day it started. Subagent runs now count toward the session that spawned them, turns copied into a resumed or forked session are counted once (so per-session costs no longer include the parent session's turns), and turns on models without a price are counted as $0 with a note saying how many.
+- 7241fb0: Remove the 6-segment context fill bar and the CALM/MED/WARN/CRIT severity tag with its tier icons, along with the `claudeSimpleStatsBar.showContextBar` and `claudeSimpleStatsBar.showSeverityTag` settings; context is always shown as a plain `NN% ctx`.
+- 7241fb0: Add a 7 days / 30 days toggle to the session panel's spend chart and per-model breakdown (default 7 days, remembered across restarts); spend history is kept for 35 days instead of 7, and rebuilt once from the transcripts still on disk on upgrade.
+
+### Patch Changes
+
+- 7241fb0: Show every cost in whole cents, truncated rather than rounded (`$3.687` now shows as `$3.68`) instead of three decimals.
+
 ## 0.7.0
 
 ### Minor Changes
