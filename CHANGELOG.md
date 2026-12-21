@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+
+### Minor Changes
+
+- Simplified the README so it describes only what you see and can do: removed the cost-rounding note and the internal polling, throttling and de-duplication details from the data-source section.
+
 ## 0.8.0
 
 ### Minor Changes
