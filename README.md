@@ -25,7 +25,6 @@ Minimal by default. Turn on `showModel` for the model name:
 - **Context %** is your last message only, not the whole session - it tells you whether your next message will fit.
 - **`$X today`** is this workspace's spend since midnight (subagent runs included). A session counts toward the day it started. Hide it with `showTodayCost`.
 - **Compaction count** appears once the session compacts (manual and auto-compact combined).
-- Costs are truncated to whole cents (`$3.687` shows as `$3.68`).
 
 ## Session panel
 
@@ -46,7 +45,7 @@ Hover the segment for a per-category token breakdown, this session's estimated c
 
 ## Where the data comes from
 
-There's no public API for Claude Code session telemetry. This extension reads the same `.jsonl` transcript files Claude Code already writes to disk, under `~/.claude/projects/<workspace-path-with-slashes-replaced-by-dashes>/<session-id>.jsonl`. It scans every folder in a (possibly multi-root) workspace for a matching directory and picks the most recently modified file as primary, re-parsing it on file changes plus a periodic poll as a fallback. Today's and this month's spend cover this workspace's project folder(s) only, re-reading only transcripts that changed (at most every 30 seconds). Subagent runs (`<session-id>/subagents/*.jsonl`) count toward the session that spawned them, and turns copied into a resumed or forked session are counted once.
+There's no public API for Claude Code session telemetry. This extension reads the same `.jsonl` transcript files Claude Code already writes to disk, under `~/.claude/projects/<workspace-path-with-slashes-replaced-by-dashes>/<session-id>.jsonl`. It scans every folder in a (possibly multi-root) workspace for a matching directory and picks the most recently modified file as primary, and keeps it up to date as it changes. Today's and this month's spend cover this workspace's project folder(s) only. Subagent runs count toward the session that spawned them.
 
 ## Requirements
 
