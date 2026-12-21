@@ -19,7 +19,7 @@ Reconciles `DEFAULT_PRICING` in [src/claudeSession/pricing.ts](../../../src/clau
    - Model in the table that the fetched page no longer lists, or lists as retired/deprecated → leave it as-is (older transcripts still reference it); don't delete it.
    - Skip preview/limited-availability models (e.g. anything flagged "limited availability") and older, superseded generations already marked retired/deprecated on the page — this table is scoped to the current lineup Claude Code sessions actually run on, not Anthropic's full historical catalog.
 4. Edit the table in place, preserving its formatting and the `ModelPricing` interface, and update the "as of yyyy-mm" month to the current month in both the file's top comment and the "Cost estimates" section of [README.md](../../../README.md).
-5. Add a changeset as described in [CLAUDE.md](../../../CLAUDE.md) (`patch` for changed rates, `minor` when adding a model) — one short line per changed model, old rate → new rate, no rationale or source link.
+5. Add a changeset as described in [CLAUDE.md](../../../CLAUDE.md) (`patch` for both changed rates and newly added models — a pricing entry is not a new capability) — one short line per changed model, old rate → new rate, no rationale or source link.
 6. Run `npm run compile` to confirm the file still typechecks.
 
 Done when every model id in the table has been checked against this run's fetched source.
