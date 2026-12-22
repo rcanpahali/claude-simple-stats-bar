@@ -35,6 +35,19 @@ export function findAllProjectTranscriptDirs(
   return [...dirs];
 }
 
+/** Every Claude Code project directory on this device, whichever workspace it belongs to. */
+export function findEveryProjectTranscriptDir(): string[] {
+  const root = path.join(os.homedir(), ".claude", "projects");
+  try {
+    return fs
+      .readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => path.join(root, entry.name));
+  } catch {
+    return [];
+  }
+}
+
 export function findLatestTranscript(dir: string): string | undefined {
   const files = findAllTranscripts([dir]);
   return files[0]?.file;

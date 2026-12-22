@@ -10,9 +10,9 @@ const HISTORY_FILE_NAME = "history.json";
 
 /**
  * Bumped whenever the on-disk shape changes in a way older code can't read.
- * v4: history stores each transcript's turns (with its project and, for
- * subagent runs, the session that spawned it), so spend can be attributed by
- * the session's start day and deduplicated across resumed/forked transcripts.
+ * v4: history stores each transcript's turns (with, for subagent runs, the
+ * session that spawned it), so spend can be attributed by each turn's own day
+ * and deduplicated across resumed/forked transcripts.
  * Any older store is discarded and rebuilt from the transcripts still on disk.
  */
 const HISTORY_SCHEMA_VERSION = 4;
@@ -24,8 +24,6 @@ const SAVE_INTERVAL_MS = 30_000;
 type StoredTurn = [string | null, string | null, string | null, number, number, number, number, number];
 
 interface FileRecord {
-  /** The Claude Code project directory (one per workspace folder) the transcript belongs to. */
-  project: string;
   /** For a subagent transcript: the session transcript that spawned it. */
   parent: string | null;
   size: number;
@@ -43,7 +41,7 @@ export interface TranscriptStat {
 }
 
 export interface SpendSummary {
-  /** daily[YYYY-MM-DD][model] = USD, keyed by the day the owning session started. */
+  /** daily[YYYY-MM-DD][model] = USD, keyed by the local day each turn happened. */
   daily: Record<string, Record<string, number>>;
   /** Turns on models without a price, by day; they count as $0 in `daily`. */
   unpricedByDay: Record<string, number>;
@@ -122,15 +120,17 @@ function firstTimestampMs(record: FileRecord): number | undefined {
 }
 
 /**
- * Spend history built from Claude Code transcripts. Records of every workspace
- * share one store, but a summary only covers the projects it is asked for, so
- * each workspace sees its own spend.
+ * Spend history built from Claude Code transcripts. Records of every project on
+ * the device share one store, and a summary covers all of them, so the figures
+ * are the same whichever workspace is open.
  *
  * - A turn counts once: resumed/forked sessions copy their parent's turns (same
  *   `message.id`), and each is attributed to the transcript that first
  *   contained it (earliest first turn, then oldest file).
- * - A session's whole cost belongs to the calendar day of its first own turn,
- *   subagent runs included (they count toward the session that spawned them).
+ * - Each turn counts toward the calendar day it happened, so a session that
+ *   runs past midnight (or for days) is split across those days. A session's own
+ *   cost is still all of its turns, subagent runs included (they count toward the
+ *   session that spawned them).
  * - Records are kept per transcript (keyed by size + mtime) so only changed
  *   transcripts are ever re-read, and survive Claude Code deleting old files.
  */
@@ -153,10 +153,7 @@ export class SpendHistory {
 
   ingest(file: string, stat: TranscriptStat, turns: TranscriptTurn[]): void {
     if (this.isCurrent(file, stat)) return;
-    // Project dir: the folder holding the session transcript (a subagent's parent), not the subagents/ folder.
-    const sessionFile = stat.parent ?? file;
     this.records[file] = {
-      project: path.dirname(sessionFile),
       parent: stat.parent ?? null,
       size: stat.size,
       mtimeMs: stat.mtimeMs,
@@ -166,26 +163,25 @@ export class SpendHistory {
     this.version++;
   }
 
-  summary(pricing: Record<string, ModelPricing>, projects: readonly string[], now: Date = new Date()): SpendSummary {
-    const key = `${this.version}|${formatLocalDate(now)}|${projects.join("\n")}|${JSON.stringify(pricing)}`;
+  summary(pricing: Record<string, ModelPricing>, now: Date = new Date()): SpendSummary {
+    const key = `${this.version}|${formatLocalDate(now)}|${JSON.stringify(pricing)}`;
     if (this.cache?.key === key) return this.cache.summary;
-    const summary = this.aggregate(pricing, new Set(projects), now);
+    const summary = this.aggregate(pricing, now);
     this.cache = { key, summary };
     return summary;
   }
 
-  private aggregate(pricing: Record<string, ModelPricing>, projects: ReadonlySet<string>, now: Date): SpendSummary {
+  private aggregate(pricing: Record<string, ModelPricing>, now: Date): SpendSummary {
     const cutoff = new Date(now);
     cutoff.setDate(cutoff.getDate() - HISTORY_RETENTION_DAYS);
     const cutoffStr = formatLocalDate(cutoff);
 
     const summary: SpendSummary = { daily: {}, unpricedByDay: {}, sessionCost: new Map() };
-    const inScope = Object.entries(this.records)
-      .filter(([, record]) => projects.has(record.project))
+    const all = Object.entries(this.records)
       .map(([file, record]) => ({ file, record, first: firstTimestampMs(record) ?? record.mtimeMs }))
       .sort((a, b) => a.first - b.first || a.record.birthtimeMs - b.record.birthtimeMs || (a.file < b.file ? -1 : 1));
-    const sessions = inScope.filter((f) => !f.record.parent);
-    const subagents = inScope.filter((f) => f.record.parent);
+    const sessions = all.filter((f) => !f.record.parent);
+    const subagents = all.filter((f) => f.record.parent);
 
     const claimed = new Set<string>();
     const claimOwnTurns = (record: FileRecord): StoredTurn[] =>
@@ -198,11 +194,14 @@ export class SpendHistory {
       });
 
     const tally = new Map<string, { sum: number; priced: number; unpriced: number }>();
-    const addTurns = (owner: string, day: string, turns: StoredTurn[]): void => {
-      const counted = day >= cutoffStr;
+    const addTurns = (owner: string, turns: StoredTurn[], fallbackMs: number): void => {
       const t = tally.get(owner) ?? { sum: 0, priced: 0, unpriced: 0 };
       tally.set(owner, t);
-      for (const [, , model, input, output, cacheWrite, cacheWrite1h, cacheRead] of turns) {
+      for (const [, timestamp, model, input, output, cacheWrite, cacheWrite1h, cacheRead] of turns) {
+        // A turn without a usable timestamp counts toward the day its transcript started.
+        const ms = timestamp ? Date.parse(timestamp) : NaN;
+        const day = formatLocalDate(new Date(Number.isNaN(ms) ? fallbackMs : ms));
+        const counted = day >= cutoffStr;
         const cost = estimateCostUsd(
           {
             model: model ?? undefined,
@@ -230,22 +229,16 @@ export class SpendHistory {
         }
       }
     };
-    const dayOf = (turns: StoredTurn[], fallbackMs: number): string =>
-      formatLocalDate(new Date(firstTimestampMs({ turns } as FileRecord) ?? fallbackMs));
 
-    const sessionDay = new Map<string, string>();
+    const sessionFiles = new Set<string>();
     for (const { file, record, first } of sessions) {
-      const own = claimOwnTurns(record);
-      const day = dayOf(own, first);
-      sessionDay.set(file, day);
-      addTurns(file, day, own);
+      sessionFiles.add(file);
+      addTurns(file, claimOwnTurns(record), first);
     }
     for (const { file, record, first } of subagents) {
-      const own = claimOwnTurns(record);
+      // A subagent's spend belongs to the session that spawned it (each turn still on its own day).
       const parent = record.parent!;
-      // A subagent's spend belongs to the session that spawned it (and that session's start day).
-      if (sessionDay.has(parent)) addTurns(parent, sessionDay.get(parent)!, own);
-      else addTurns(file, dayOf(own, first), own);
+      addTurns(sessionFiles.has(parent) ? parent : file, claimOwnTurns(record), first);
     }
 
     for (const [owner, t] of tally) {
@@ -259,7 +252,9 @@ export class SpendHistory {
     const cutoffMs = now.getTime() - HISTORY_RETENTION_DAYS * 86_400_000;
     for (const [file, record] of Object.entries(this.records)) {
       if (fs.existsSync(file)) continue;
-      const newest = Math.max(record.mtimeMs, ...record.turns.map((t) => (t[1] ? Date.parse(t[1]) || 0 : 0)));
+      // A loop, not Math.max(...spread): a record can hold far more turns than a call's argument limit.
+      let newest = record.mtimeMs;
+      for (const turn of record.turns) newest = Math.max(newest, turn[1] ? Date.parse(turn[1]) || 0 : 0);
       if (newest < cutoffMs) {
         delete this.records[file];
         this.version++;

@@ -5,8 +5,9 @@ import { parseTranscriptWithTurns, UsageTotals } from "./transcriptParser";
 import { estimateCostUsd, formatUsd, ModelPricing, resolvePricing } from "./pricing";
 import { SessionManager } from "./sessionManager";
 import { ClaudeSessionPanel, PanelSessionInfo } from "./panel";
-import { activeSessionLabel, fallbackSessionLabel, loadSessionNames, shortSessionId } from "./sessionNames";
+import { activeSessionWhen, endedSessionWhen, loadSessionNames, shortSessionId } from "./sessionNames";
 import {
+  HISTORY_RETENTION_DAYS,
   lastNDates,
   monthToDateDates,
   SpendHistory,
@@ -16,12 +17,13 @@ import {
 } from "./history";
 import {
   findAllTranscripts,
+  findEveryProjectTranscriptDir,
   findSessionSubagentTranscripts,
   findSubagentTranscripts,
   TranscriptFileInfo,
 } from "./transcriptLocator";
 
-/** How often the scan of this workspace's transcripts for changes may run (the primary session still refreshes every poll). */
+/** How often the scan of every project's transcripts for changes may run (the primary session still refreshes every poll). */
 const FULL_SCAN_INTERVAL_MS = 30_000;
 
 function formatTokenCount(n: number): string {
@@ -130,16 +132,18 @@ export class ClaudeSessionStatusBar implements vscode.Disposable {
   }
 
   /**
-   * Reads every transcript of this workspace's projects (sessions and their subagent runs) that
-   * changed since the stored history, yielding between files so a first-time rebuild of a big
-   * project never blocks the extension host.
+   * Reads every transcript of every Claude Code project on this device (sessions and their subagent
+   * runs) that changed since the stored history, yielding between files so a first-time rebuild
+   * never blocks the extension host. Transcripts untouched for longer than the history retention
+   * hold nothing the history would show, so they are skipped.
    */
   private async scanAllTranscripts(): Promise<void> {
     if (this.scanning) return;
     this.scanning = true;
     try {
-      const dirs = this.sessionManager.projectDirs();
-      const files = [...findAllTranscripts(dirs), ...findSubagentTranscripts(dirs)];
+      const dirs = findEveryProjectTranscriptDir();
+      const cutoffMs = Date.now() - HISTORY_RETENTION_DAYS * 86_400_000;
+      const files = [...findAllTranscripts(dirs), ...findSubagentTranscripts(dirs)].filter((f) => f.mtimeMs >= cutoffMs);
       for (const info of files) {
         if (this.disposed) return;
         if (this.history.isCurrent(info.file, info)) continue;
@@ -173,14 +177,15 @@ export class ClaudeSessionStatusBar implements vscode.Disposable {
     for (const s of sessions) usageByFile.set(s.file, this.loadUsage(s));
     // The live session's subagents are picked up on every refresh; the periodic scan covers the rest.
     if (primary) for (const sub of findSessionSubagentTranscripts(primary)) this.recordSpend(sub);
-    const spend = this.history.summary(this.pricing, this.sessionManager.projectDirs());
+    const spend = this.history.summary(this.pricing);
 
     const panelSessions: PanelSessionInfo[] = sessions.map((s) => {
       const usage = usageByFile.get(s.file)!;
       const sessionId = path.basename(s.file, ".jsonl");
       const liveName = sessionNames.get(sessionId);
-      const name = liveName ? activeSessionLabel(liveName, s.mtimeMs) : fallbackSessionLabel(sessionId, s.mtimeMs);
-      return { file: s.file, name, usage, cost: this.sessionCostOf(s.file, usage, spend), isPrimary: s.file === primary };
+      const name = liveName ?? usage.title ?? shortSessionId(sessionId);
+      const when = liveName ? activeSessionWhen(s.mtimeMs) : endedSessionWhen(s.mtimeMs);
+      return { file: s.file, name, when, usage, cost: this.sessionCostOf(s.file, usage, spend), isPrimary: s.file === primary };
     });
 
     this.history.saveIfDue();
@@ -189,12 +194,11 @@ export class ClaudeSessionStatusBar implements vscode.Disposable {
     const todaySegment = this.showTodayCost ? ` · ${formatUsd(sumDays(spend, lastNDates(1, now)))} today` : "";
     const usage = primary ? usageByFile.get(primary) : undefined;
 
-    // No transcript in this workspace means nothing to total, so there is no today figure either.
     if (!primary || !usage) {
       this.watcher?.close();
       this.watcher = undefined;
       this.currentFile = undefined;
-      this.item.text = "$(hubot) no session";
+      this.item.text = `$(hubot) no session${todaySegment}`;
       this.item.tooltip = this.buildNoSessionTooltip(spend, now);
       if (this.panel.isVisible) this.panel.update(panelSessions, spend);
       return;
@@ -239,8 +243,8 @@ export class ClaudeSessionStatusBar implements vscode.Disposable {
 
   private appendSpendLines(md: vscode.MarkdownString, spend: SpendSummary, now: Date): void {
     md.appendMarkdown(
-      `- $(calendar) Today (this workspace): ${formatUsd(sumDays(spend, lastNDates(1, now)))}\n` +
-        `- $(calendar) This month (this workspace): ${formatUsd(sumDays(spend, monthToDateDates(now)))}\n`
+      `- $(calendar) Today: ${formatUsd(sumDays(spend, lastNDates(1, now)))}\n` +
+        `- $(calendar) This month: ${formatUsd(sumDays(spend, monthToDateDates(now)))}\n`
     );
   }
 

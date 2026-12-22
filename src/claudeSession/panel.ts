@@ -7,8 +7,10 @@ export type HistoryRange = 7 | 30;
 
 export interface PanelSessionInfo {
   file: string;
-  /** Friendly session name from the running CLI process, or the transcript's session id if none was found. */
+  /** Friendly session name from the running CLI process, else the transcript's title, else its short session id. */
   name: string;
+  /** When the session was last active or ended, e.g. "last active 4:52 PM" or "ended yesterday at 11:47 AM". */
+  when: string;
   usage: UsageTotals;
   cost: number | undefined;
   isPrimary: boolean;
@@ -100,7 +102,7 @@ function renderSessionRow(s: PanelSessionInfo, extra: boolean): string {
   return `
     <li class="session${s.isPrimary ? " primary" : ""}${extra ? " extra" : ""}">
       <span class="dot">${s.isPrimary ? "●" : "○"}</span>
-      <span class="name" title="${esc(s.file)}">${esc(s.name)}</span>
+      <span class="name" title="${esc(s.file)}"><span class="title">${esc(s.name)}</span><span class="when">${esc(s.when)}</span></span>
       <span class="model">${esc(s.usage.model ?? "unknown")}</span>
       <span class="tokens">${formatTokenCount(total)} tok</span>
       <span class="cost">${costLabel}</span>
@@ -182,7 +184,6 @@ function renderSummary(spend: SpendSummary): string {
     <div class="stat"><span class="label">Today</span><span class="value">${formatUsd(today)}</span></div>
     <div class="stat"><span class="label">This month</span><span class="value">${formatUsd(month)}</span></div>
   </div>
-  <p class="summary-note">This workspace only &middot; a session counts toward the day it started.</p>
   ${unpricedNote}`;
 }
 
@@ -213,8 +214,10 @@ function renderHtml(sessions: PanelSessionInfo[], spend: SpendSummary, sessionLi
   h2 { font-size: 1.1em; margin-top: 24px; margin-bottom: 8px; }
   ul { list-style: none; padding: 0; margin: 0; }
   li.session { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--vscode-widget-border, #444); }
-  li.session .name { flex: 1; font-weight: 600; }
-  li.session.primary .name { color: var(--vscode-charts-green, #4ec9b0); }
+  li.session .name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-weight: 600; }
+  li.session .name .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  li.session .name .when { font-weight: 400; font-size: 0.82em; color: var(--vscode-descriptionForeground); }
+  li.session.primary .name .title { color: var(--vscode-charts-green, #4ec9b0); }
   li.session .model, li.session .tokens { color: var(--vscode-descriptionForeground); font-size: 0.9em; }
   li.session .cost { font-variant-numeric: tabular-nums; min-width: 60px; text-align: right; }
   button.switch { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: none; padding: 2px 8px; border-radius: 3px; cursor: pointer; font-size: 0.85em; }

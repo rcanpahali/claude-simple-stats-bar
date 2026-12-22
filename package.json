@@ -63,7 +63,7 @@
         "claudeSimpleStatsBar.showTodayCost": {
           "type": "boolean",
           "default": true,
-          "description": "Show today's spend for this workspace after the session cost in the status bar (a session counts toward the day it started). The tooltip and panel always show today and this month."
+          "description": "Show today's spend across all your Claude Code projects after the session cost in the status bar. The tooltip and panel always show today and this month."
         },
         "claudeSimpleStatsBar.pricing": {
           "type": "object",

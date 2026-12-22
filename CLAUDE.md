@@ -61,6 +61,10 @@ Never edit `CHANGELOG.md` directly and never bump `version` in `package.json` â€
 
 `npm run release` runs `release-it`, which: consumes every file in `.changeset/` and bumps the version and `CHANGELOG.md` (via `changeset version`), commits, tags, and pushes, then creates a GitHub Release. That Release publishing triggers the `Publish Extension` GitHub Actions workflow (`.github/workflows/publish.yml`), which builds the `.vsix` and publishes it to the VS Code Marketplace and Open VSX. Requires the `gh` CLI to be authenticated locally (`release-it` picks up `gh auth token` for creating the GitHub Release).
 
+## Think twice before touching disk reads or writes
+
+Transcripts are huge (up to tens of MB each, ~95% tool output we never use) and the extension lives inside the user's editor. When changing anything that reads or writes files: check metadata (`stat`) before content, never load a whole file into memory, screen lines before `JSON.parse`, don't rewrite a store more often than needed, and measure time and peak memory on real `~/.claude/projects` data before calling it done.
+
 ## Keeping model pricing current
 
 Run the `update-pricing` skill (`.claude/skills/update-pricing/`) to reconcile `DEFAULT_PRICING` in `src/claudeSession/pricing.ts` against Anthropic's currently published rates.

@@ -5,7 +5,7 @@
 [![VS Code](https://img.shields.io/badge/VS%20Code-%5E1.90.0-blue?logo=visualstudiocode)](https://code.visualstudio.com/)
 [![License: MIT](https://img.shields.io/github/license/rcanpahali/claude-simple-stats-bar)](LICENSE)
 
-Claude Code has no built-in status bar for session stats - this extension fills that gap, showing tokens, context left, session cost, and what you've spent today in this workspace live in VS Code.
+Claude Code has no built-in status bar for session stats - this extension fills that gap, showing tokens, context left, session cost, and what you've spent today across all your Claude Code projects live in VS Code.
 
 ![The Claude segment: total tokens, context used, compaction count, session cost, and today's spend](docs/images/statusbar-hero.png)
 
@@ -15,7 +15,7 @@ Minimal by default. Turn on `showModel` for the model name:
 
 ## Features
 
-- Live status bar segment: tokens, context %, session cost, and today's spend in this workspace.
+- Live status bar segment: tokens, context %, session cost, and today's spend across all your projects.
 - Hover for the token breakdown and this month's spend.
 - Click for a session panel with a 7 or 30-day spend chart and spend by model.
 - Configurable pricing and poll interval.
@@ -23,29 +23,29 @@ Minimal by default. Turn on `showModel` for the model name:
 ## Claude segment
 
 - **Context %** is your last message only, not the whole session - it tells you whether your next message will fit.
-- **`$X today`** is this workspace's spend since midnight (subagent runs included). A session counts toward the day it started. Hide it with `showTodayCost`.
+- **`$X today`** is your spend since midnight across every project on this machine, so it reads the same whichever project you switch to (subagent runs included). Hide it with `showTodayCost`.
 - **Compaction count** appears once the session compacts (manual and auto-compact combined).
 
 ## Session panel
 
 Click the segment, or run **Claude Simple Stats Bar: Open Session Panel**:
 
-![Session panel showing sessions in this workspace with last-active/ended timestamps, a "Show more sessions" link, an Extension Settings button, a compaction note, today's and this month's spend, a 7/30-day spend chart, and spend by model](docs/images/panel-anatomy.png)
+![Session panel showing sessions in this workspace with their titles and last-active/ended timestamps, a "Show more sessions" link, an Extension Settings button, a compaction note, today's and this month's spend, a 7/30-day spend chart, and spend by model](docs/images/panel-anatomy.png)
 
-1. **Sessions in this workspace** - every transcript found here, with the primary one marked. Each row shows a timestamp to tell sessions apart: `last active <time>` for a still-running session, or a scaled `ended <time>` for one that's finished. Only the 6 most recent show by default - click **Show more sessions** to reveal the rest. With more than one session running, use **Make primary**, or the **Switch Primary Session** command, to pick which one shows in the status bar - the pick persists across VS Code restarts.
-2. **Today / This month** - spend in this workspace, with this month meaning the calendar month so far. Turns on models without a price count as $0, and a note says how many.
+1. **Sessions in this workspace** - every transcript found here, with the primary one marked. Each row shows the session's title (the name you gave it with `/rename`, or the one Claude Code generated) with a timestamp underneath: `last active <time>` for a still-running session, or a scaled `ended <time>` for one that's finished. A session with no title shows a short id instead. Only the 6 most recent show by default - click **Show more sessions** to reveal the rest. With more than one session running, use **Make primary**, or the **Switch Primary Session** command, to pick which one shows in the status bar - the pick persists across VS Code restarts.
+2. **Today / This month** - spend across all your projects, with this month meaning the calendar month so far. Turns on models without a price count as $0, and a note says how many.
 3. **Last 7 / 30 days** - a spend chart and per-model breakdown for the range picked with the **7 days / 30 days** toggle (remembered across restarts, default 7). Kept locally for 35 days; Claude Code itself deletes transcripts after about 30 days, so a first run can only show what is still on disk.
 4. **Compaction** - how many times the session has compacted, split into manual `/compact` and auto-compact, and when the last one happened.
 
 ## Hover tooltip
 
-Hover the segment for a per-category token breakdown, this session's estimated cost, this workspace's spend today and this month, and the transcript path. Turns on models without a price count as $0, and a note says how many:
+Hover the segment for a per-category token breakdown, this session's estimated cost, your spend today and this month across all projects, and the transcript path. Turns on models without a price count as $0, and a note says how many:
 
 ![Tooltip shown when hovering over the Claude segment, with a per-category token breakdown, session cost, today's and this month's spend, and the transcript path](docs/images/statusbar-hover.png)
 
 ## Where the data comes from
 
-There's no public API for Claude Code session telemetry. This extension reads the same `.jsonl` transcript files Claude Code already writes to disk, under `~/.claude/projects/<workspace-path-with-slashes-replaced-by-dashes>/<session-id>.jsonl`. It scans every folder in a (possibly multi-root) workspace for a matching directory and picks the most recently modified file as primary, and keeps it up to date as it changes. Today's and this month's spend cover this workspace's project folder(s) only. Subagent runs count toward the session that spawned them.
+There's no public API for Claude Code session telemetry. This extension reads the same `.jsonl` transcript files Claude Code already writes to disk, under `~/.claude/projects/<workspace-path-with-slashes-replaced-by-dashes>/<session-id>.jsonl`. It scans every folder in a (possibly multi-root) workspace for a matching directory and picks the most recently modified file as primary, and keeps it up to date as it changes. Spend (today, this month, the 7/30-day chart and spend by model) is totalled from every project folder under `~/.claude/projects`, not just this workspace's. Subagent runs count toward the session that spawned them.
 
 ## Requirements
 
@@ -60,7 +60,7 @@ There's no public API for Claude Code session telemetry. This extension reads th
 | `claudeSimpleStatsBar.contextWindowTokens` | `0`     | Override the model's context window size. `0` auto-detects.               |
 | `claudeSimpleStatsBar.showModel`           | `false` | Show the model name in the status bar.                                    |
 | `claudeSimpleStatsBar.showCompactionCount` | `true`  | Show the compaction count after the context %, once the session compacts. |
-| `claudeSimpleStatsBar.showTodayCost`       | `true`  | Show today's spend (this workspace) after the session cost.               |
+| `claudeSimpleStatsBar.showTodayCost`       | `true`  | Show today's spend (all projects) after the session cost.                 |
 | `claudeSimpleStatsBar.pricing`             | `{}`    | Per-model USD rates per 1M tokens. See [Cost estimates](#cost-estimates). |
 
 ## Commands

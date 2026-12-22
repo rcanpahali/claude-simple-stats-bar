@@ -168,8 +168,10 @@
   .panel-body li.session { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid #454545; }
   .panel-body li.session .dot { color: #8a8a8a; }
   .panel-body li.session.primary .dot { color: #89d185; }
-  .panel-body li.session .name { flex: 1; font-weight: 600; font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
-  .panel-body li.session.primary .name { color: #89d185; }
+  .panel-body li.session .name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-weight: 600; }
+  .panel-body li.session .name .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .panel-body li.session .name .when { font-weight: 400; font-size: 0.82em; color: #9d9d9d; }
+  .panel-body li.session.primary .name .title { color: #89d185; }
   .panel-body li.session .model, .panel-body li.session .tokens { color: #9d9d9d; font-size: 0.9em; }
   .panel-body li.session .cost { font-variant-numeric: tabular-nums; min-width: 58px; text-align: right; }
   .panel-body button.switch { background: #0e639c; color: #ffffff; border: none; padding: 3px 10px; border-radius: 3px; cursor: pointer; font-size: 0.85em; }
@@ -214,7 +216,7 @@
   <div class="panel active" id="panel-bar">
     <div class="barwrap">
       <div class="vsbar" id="bar">
-        <span id="barSession"><span id="modelSegment"><span class="ic">&#xeacd;</span>claude-sonnet-5 &middot; </span><span class="ic">&#xeb31;</span><span id="barTokens">2.3M</span> tok &middot; <span id="pct">45</span>% ctx &middot; <span id="compactSegment"><span class="ic compact-ic">&#xea77;</span><span class="compact-n">2</span> &middot; </span><span class="ic">&#xeac9;</span><span id="barCost">$1.50</span><span class="today-seg"> &middot; <span class="today-val">$9.08</span> today</span></span><span id="barNoSession" style="display:none"><span class="ic">&#xeb08;</span>no session</span>
+        <span id="barSession"><span id="modelSegment"><span class="ic">&#xeacd;</span>claude-sonnet-5 &middot; </span><span class="ic">&#xeb31;</span><span id="barTokens">2.3M</span> tok &middot; <span id="pct">45</span>% ctx &middot; <span id="compactSegment"><span class="ic compact-ic">&#xea77;</span><span class="compact-n">2</span> &middot; </span><span class="ic">&#xeac9;</span><span id="barCost">$1.50</span><span class="today-seg"> &middot; <span class="today-val">$9.08</span> today</span></span><span id="barNoSession" style="display:none"><span class="ic">&#xeb08;</span>no session<span class="today-seg"> &middot; <span class="today-val">$9.08</span> today</span></span>
       </div>
     </div>
   </div>
@@ -233,8 +235,8 @@
           <li><span class="ic">&#xebe2;</span>Context used (last turn): ~<span id="pct-card">45</span>%</li>
           <li id="compactLine"><span class="ic compact-ic">&#xea77;</span><span>Compacted <span class="compact-n">2</span>x this session (<span class="compact-split">1 manual /compact &middot; 1 auto</span>)</span></li>
           <li><span class="ic">&#xeac9;</span>Estimated cost (this session): $3.68</li>
-          <li><span class="ic">&#xeab0;</span>Today (this workspace):&nbsp;<span class="today-val">$9.08</span></li>
-          <li><span class="ic">&#xeab0;</span>This month (this workspace):&nbsp;<span class="month-val">$48.20</span></li>
+          <li><span class="ic">&#xeab0;</span>Today:&nbsp;<span class="today-val">$9.08</span></li>
+          <li><span class="ic">&#xeab0;</span>This month:&nbsp;<span class="month-val">$48.20</span></li>
         </ul>
         <p class="path">Transcript: /Users/you/.claude/projects/-Users-you-my-project/1a2b3c4d-5e6f-4a1b-9c3d-7f8e9a0b1c2d.jsonl</p>
         <p class="note unpriced-note" id="unpricedCard" style="display:none">2 turns on unpriced models are not included in today / this month.</p>
@@ -259,21 +261,20 @@
           <div class="stat"><span class="label">Today</span><span class="value today-val">$9.08</span></div>
           <div class="stat"><span class="label">This month</span><span class="value month-val">$48.20</span></div>
         </div>
-        <p class="summary-note">This workspace only &middot; a session counts toward the day it started.</p>
         <p class="summary-note unpriced-note" id="unpricedPanel" style="display:none">2 turns on unpriced models are not included.</p>
 
         <h2 style="margin-top:24px">Sessions (this workspace)</h2>
         <ul class="sessions" id="sessionList">
           <li class="session primary">
             <span class="dot">&#9679;</span>
-            <span class="name">storefront-82 &middot; last active 4:52 PM</span>
+            <span class="name"><span class="title">Fix cart total rounding bug</span><span class="when">last active 4:52 PM</span></span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">7.4M tok</span>
             <span class="cost">$3.68</span>
           </li>
           <li class="session">
             <span class="dot">&#9675;</span>
-            <span class="name">storefront-a8 &middot; last active 4:38 PM</span>
+            <span class="name"><span class="title">Add dark mode to settings page</span><span class="when">last active 4:38 PM</span></span>
             <span class="model">claude-opus-5</span>
             <span class="tokens">1.2M tok</span>
             <span class="cost">$5.21</span>
@@ -281,7 +282,7 @@
           </li>
           <li class="session">
             <span class="dot">&#9675;</span>
-            <span class="name">55667788 &middot; ended at 2:15 PM</span>
+            <span class="name"><span class="title">Refactor checkout API client</span><span class="when">ended at 2:15 PM</span></span>
             <span class="model">claude-haiku-4.5</span>
             <span class="tokens">340k tok</span>
             <span class="cost">$0.18</span>
@@ -289,7 +290,7 @@
           </li>
           <li class="session">
             <span class="dot">&#9675;</span>
-            <span class="name">b3c4d5e6 &middot; ended yesterday at 11:47 AM</span>
+            <span class="name"><span class="title">Investigate flaky payment webhook test</span><span class="when">ended yesterday at 11:47 AM</span></span>
             <span class="model">claude-opus-5</span>
             <span class="tokens">2.8M tok</span>
             <span class="cost">$1.93</span>
@@ -297,7 +298,7 @@
           </li>
           <li class="session">
             <span class="dot">&#9675;</span>
-            <span class="name">de305d54 &middot; ended on August 12, Wed</span>
+            <span class="name"><span class="title">Migrate build from webpack to Vite</span><span class="when">ended on August 12, Wed</span></span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">615k tok</span>
             <span class="cost">$0.40</span>
@@ -305,7 +306,7 @@
           </li>
           <li class="session">
             <span class="dot">&#9675;</span>
-            <span class="name">9f1e2d3c &middot; ended on May 12, Tue</span>
+            <span class="name"><span class="title">Write release notes for v2.4</span><span class="when">ended on May 12, Tue</span></span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">1.1M tok</span>
             <span class="cost">$0.61</span>
@@ -313,7 +314,7 @@
           </li>
           <li class="session extra">
             <span class="dot">&#9675;</span>
-            <span class="name">7a2b9c1d &middot; ended on April 30, Thu</span>
+            <span class="name"><span class="title">Explain session cookie expiry</span><span class="when">ended on April 30, Thu</span></span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">890k tok</span>
             <span class="cost">$0.54</span>
@@ -321,7 +322,7 @@
           </li>
           <li class="session extra">
             <span class="dot">&#9675;</span>
-            <span class="name">1c3d5e7f &middot; ended on April 22, Wed</span>
+            <span class="name"><span class="title">Speed up product search query</span><span class="when">ended on April 22, Wed</span></span>
             <span class="model">claude-opus-5</span>
             <span class="tokens">3.4M tok</span>
             <span class="cost">$2.31</span>
@@ -329,7 +330,7 @@
           </li>
           <li class="session extra">
             <span class="dot">&#9675;</span>
-            <span class="name">4e6f8a0b &middot; ended on April 15, Wed</span>
+            <span class="name"><span class="title">Rename order status enum</span><span class="when">ended on April 15, Wed</span></span>
             <span class="model">claude-haiku-4.5</span>
             <span class="tokens">210k tok</span>
             <span class="cost">$0.09</span>
@@ -337,7 +338,7 @@
           </li>
           <li class="session extra">
             <span class="dot">&#9675;</span>
-            <span class="name">2d4b6c8e &middot; ended on March 30, Mon</span>
+            <span class="name"><span class="title">Triage Sentry errors from checkout</span><span class="when">ended on March 30, Mon</span></span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">1.5M tok</span>
             <span class="cost">$0.87</span>
@@ -345,7 +346,7 @@
           </li>
           <li class="session extra">
             <span class="dot">&#9675;</span>
-            <span class="name">8f0a2c4e &middot; ended on March 18, Wed</span>
+            <span class="name"><span class="title">Draft ADR for event sourcing</span><span class="when">ended on March 18, Wed</span></span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">460k tok</span>
             <span class="cost">$0.25</span>
@@ -353,7 +354,7 @@
           </li>
           <li class="session extra">
             <span class="dot">&#9675;</span>
-            <span class="name">6b8d0f2a &middot; ended on February 27, Fri</span>
+            <span class="name"><span class="title">Fix Safari date picker layout</span><span class="when">ended on February 27, Fri</span></span>
             <span class="model">claude-opus-5</span>
             <span class="tokens">2.1M tok</span>
             <span class="cost">$1.40</span>
@@ -361,7 +362,7 @@
           </li>
           <li class="session extra">
             <span class="dot">&#9675;</span>
-            <span class="name">3a5c7e9b &middot; ended on February 10, Tue</span>
+            <span class="name"><span class="title">Upgrade Postgres client library</span><span class="when">ended on February 10, Tue</span></span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">725k tok</span>
             <span class="cost">$0.38</span>
@@ -369,7 +370,7 @@
           </li>
           <li class="session extra">
             <span class="dot">&#9675;</span>
-            <span class="name">0e2f4a6c &middot; ended on January 22, Thu</span>
+            <span class="name"><span class="title">0e2f4a6c</span><span class="when">ended on January 22, Thu</span></span>
             <span class="model">claude-sonnet-5</span>
             <span class="tokens">980k tok</span>
             <span class="cost">$0.61</span>
@@ -403,11 +404,11 @@
       </label>
       <label class="toggle-row">
         <input type="checkbox" id="showTodayCost" checked />
-        Show today's spend <span class="toggle-hint">(<code>claudeSimpleStatsBar.showTodayCost</code> setting, <b>new</b>, on by default &mdash; adds <code>$X today</code> after the session cost; today's spend covers this workspace only, so each project shows its own number)</span>
+        Show today's spend <span class="toggle-hint">(<code>claudeSimpleStatsBar.showTodayCost</code> setting, <b>new</b>, on by default &mdash; adds <code>$X today</code> after the session cost; today's spend covers every Claude Code project on this device, so the number is the same whichever project you are in)</span>
       </label>
       <label class="toggle-row">
         <input type="checkbox" id="noSession" />
-        No session in this workspace <span class="toggle-hint">(status bar becomes just <code>no session</code>; there is nothing to total without a transcript)</span>
+        No session in this workspace <span class="toggle-hint">(status bar becomes <code>no session</code>, still followed by <code>$X today</code> when that setting is on &mdash; today's spend no longer depends on this workspace having a transcript)</span>
       </label>
       <label class="toggle-row">
         <input type="checkbox" id="unpriced" />
@@ -426,7 +427,7 @@
 
     <footer>
       <b>Removed:</b> the 6-segment fill bar, the CALM/MED/WARN/CRIT tag and the tier icons (and their <code>showContextBar</code> / <code>showSeverityTag</code> settings). Context is now always a plain <code>NN% ctx</code>. <b>Money</b> is shown in whole cents, truncated rather than rounded ($3.687 &rarr; $3.68), everywhere.
-      <b>Added:</b> <code>$X today</code> in the status bar; <i>today</i> and <i>this month</i> (calendar month-to-date) lines in the tooltip; a Today / This month summary and a 7 / 30-day toggle in the panel (the toggle is live in the <b>Session panel</b> tab &mdash; the choice is remembered, default 7 days, and &ldquo;Spend by model&rdquo; follows it). The 30-day chart drops the per-bar value labels, which don't fit, and labels every 5th day. All spend figures are for this workspace only (subagent runs count toward the session that spawned them) and use the session-start-day rule; the session cost and token counts stay per-session. The compaction slider drives the <code>$(sync)</code> section, the tooltip&rsquo;s &ldquo;Compacted&rdquo; line and the panel note, as before.
+      <b>Added:</b> <code>$X today</code> in the status bar; <i>today</i> and <i>this month</i> (calendar month-to-date) lines in the tooltip; a Today / This month summary and a 7 / 30-day toggle in the panel (the toggle is live in the <b>Session panel</b> tab &mdash; the choice is remembered, default 7 days, and &ldquo;Spend by model&rdquo; follows it). The 30-day chart drops the per-bar value labels, which don't fit, and labels every 5th day. All spend figures (today, this month, the chart, spend by model) now cover every Claude Code project on this device, not just this workspace (subagent runs count toward the session that spawned them); only the sessions list stays per-workspace and count each turn on the day it happened; the session cost and token counts stay per-session. The compaction slider drives the <code>$(sync)</code> section, the tooltip&rsquo;s &ldquo;Compacted&rdquo; line and the panel note, as before.
     </footer>
   </div>
 </div>
@@ -499,7 +500,7 @@
   showCompactionCount.addEventListener('change', renderCompaction);
   renderCompaction();
 
-  // ---- Spend data: 30 daily totals ending today (2026-12-21), session-start-day rule, this workspace.
+  // ---- Spend data: 30 daily totals ending today (2026-12-21), each turn counted on the day it happened, all projects.
   const TODAY = new Date(2026, 11, 21);
   const DAILY = [0, 1.2, 3.4, 2.8, 0.4, 0, 1.9, 4.2, 3.1, 2.2, 0.9, 0, 0.5, 3.8, 5.1, 2.7, 1.6, 0.3, 0, 2.4, 4.4, 3.6, 1.1,
                  2.14, 0.76, 5.42, 1.03, 6.88, 3.25, 9.08];
