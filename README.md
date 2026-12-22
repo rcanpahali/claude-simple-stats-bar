@@ -45,7 +45,7 @@ Hover the segment for a per-category token breakdown, this session's estimated c
 
 ## Where the data comes from
 
-There's no public API for Claude Code session telemetry. This extension reads the same `.jsonl` transcript files Claude Code already writes to disk, under `~/.claude/projects/<workspace-path-with-slashes-replaced-by-dashes>/<session-id>.jsonl`. It scans every folder in a (possibly multi-root) workspace for a matching directory and picks the most recently modified file as primary, and keeps it up to date as it changes. Spend (today, this month, the 7/30-day chart and spend by model) is totalled from every project folder under `~/.claude/projects`, not just this workspace's. Subagent runs count toward the session that spawned them.
+There's no public API for Claude Code session telemetry. This extension reads the same `.jsonl` transcript files Claude Code already writes to disk, under `~/.claude/projects/<workspace-path-with-slashes-replaced-by-dashes>/<session-id>.jsonl`. The sessions list comes from the matching directory of every folder in a (possibly multi-root) workspace, and the most recently modified file is the primary session, kept up to date as it changes. Spend (today, this month, the 7/30-day chart and spend by model) is totalled from every project folder under `~/.claude/projects`, not just this workspace's. Subagent runs count toward the session that spawned them.
 
 ## Requirements
 
