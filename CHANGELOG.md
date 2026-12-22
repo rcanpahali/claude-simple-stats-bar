@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.1
+
+### Patch Changes
+
+- 9a0a778: Today's spend, this month's spend, the 7/30-day chart and spend by model now cover every Claude Code project on the device instead of only the open workspace, so the figures no longer change when you switch projects. The status bar also keeps showing `$X today` when the workspace has no session, and the "this workspace" / "a session counts toward the day it started" notes are gone from the tooltip and panel. The sessions list is still per workspace. The first scan after updating reads every project's recent transcripts once, in the background.
+- 9a0a778: Reading Claude Code transcripts now uses far less memory and is about twice as fast: files are read in small chunks and only the lines holding token usage, compactions and titles are parsed, instead of loading each whole transcript (often tens of MB) into memory. This matters most for the first scan of all projects after updating.
+- 9a0a778: The panel's sessions list now shows each session's title (the name set with `/rename`, or the one Claude Code generated) instead of a short id for sessions that have ended, with `last active` / `ended` on a second line so a long title never hides it. A session without any title still shows its short id.
+- 9a0a778: Spend is now counted on the day each turn actually happened, instead of crediting a session's whole cost to the day it started. A session that stays open past midnight, or for several days, now shows what it spent today in today's figure, and the 7/30-day chart splits it across the days it ran.
+
 ## 0.9.0
 
 ### Minor Changes
