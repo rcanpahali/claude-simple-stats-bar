@@ -28,6 +28,12 @@ export const DEFAULT_PRICING: Record<string, ModelPricing> = {
     cacheWritePerMillion: 2.5,
     cacheReadPerMillion: 0.1,
   },
+  "claude-sonnet-5-6": {
+    inputPerMillion: 2,
+    outputPerMillion: 10,
+    cacheWritePerMillion: 2.5,
+    cacheReadPerMillion: 0.1,
+  },
   "claude-opus-5": {
     inputPerMillion: 5,
     outputPerMillion: 25,
@@ -35,6 +41,12 @@ export const DEFAULT_PRICING: Record<string, ModelPricing> = {
     cacheReadPerMillion: 0.5,
   },
   "claude-opus-5-5": {
+    inputPerMillion: 4,
+    outputPerMillion: 20,
+    cacheWritePerMillion: 5,
+    cacheReadPerMillion: 0.2,
+  },
+  "claude-opus-5-6": {
     inputPerMillion: 4,
     outputPerMillion: 20,
     cacheWritePerMillion: 5,
